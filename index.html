@@ -20,6 +20,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .btn:active,.btn.hit{transform:translateY(5px);box-shadow:0 2px 0 #3d1f08}
 #fire{right:calc(22px + env(safe-area-inset-right));background:radial-gradient(circle at 40% 35%,#e5523b,#9c1d12)}
 #horn{left:calc(22px + env(safe-area-inset-left));background:radial-gradient(circle at 40% 35%,#e8b33a,#a8670f)}
+#fire.water{background:radial-gradient(circle at 40% 35%,#6cc8ff,#1565c0);font-size:clamp(18px,2.7vmin,24px)}
 #fire.glow{animation:glow .6s infinite alternate}
 @keyframes glow{to{box-shadow:0 7px 0 #3d1f08,0 0 0 14px #ffd54a99}}
 #gold{position:fixed;left:calc(18px + env(safe-area-inset-left));top:calc(16px + env(safe-area-inset-top));font-size:clamp(26px,4vmin,40px);background:#3d1f08cc;border-radius:40px;padding:6px 18px;pointer-events:none}
@@ -51,7 +52,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 <h1>Captain's Wheel</h1>
 <p>Hold the iPad like a ship's wheel and turn it to steer!</p>
 <button id="go">Set sail! ⛵</button>
-<small>Tip for grown-ups: lock screen rotation in Control Center first so the picture doesn't flip when the wheel turns. Hold the iPad upright facing you, then tap Set sail. No tilting? Spin the wheel with a finger instead. Tap 🎤 to give orders by voice: “fire”, “left”, “right”, “straight”, “arr”, or call up “dolphins”, “shark”, “volcano”, “storm”, “kraken”, “whale”, “treasure”, “pirates”, “rainbow”, “mermaid”, “turtles”, “squid”, “jellyfish”, “bottle”, “iceberg” or “fish”.</small>
+<small>Tip for grown-ups: lock screen rotation in Control Center first so the picture doesn't flip when the wheel turns. Hold the iPad upright facing you, then tap Set sail. No tilting? Spin the wheel with a finger instead. Tap 🎤 to give orders by voice: “fire”, “left”, “right”, “straight”, “arr”, or call up “dolphins”, “shark”, “volcano”, “storm”, “kraken”, “whale”, “treasure”, “pirates”, “rainbow”, “mermaid”, “turtles”, “squid”, “jellyfish”, “bottle”, “iceberg” or “fish”. If the ship catches fire, tap the flames, press SPLASH! or shout “water”.</small>
 </div></div>
 <script>
 {
@@ -144,6 +145,8 @@ const S={
   magic(){if(!ac)return;const at=ac.currentTime;[81,84,88,91,96].forEach((n,i)=>tone(n,at+i*.09,.4,'sine',.12,sfxG))},
   squawk(){sweep(1900,900,.14,'sawtooth',.1);sweep(1700,1000,.2,'sawtooth',.09,.17)},
   boing(){sweep(180,620,.22,'sine',.28);sweep(620,240,.3,'sine',.2,.2)},
+  hiss(){noise(.8,3200,'highpass',.3);noise(.5,900,'bandpass',.2,.8)},
+  crackle(){noise(.05,2600,'bandpass',.22,2)},
   splat(){noise(.5,500,'lowpass',.8);sweep(320,70,.35,'sine',.35)}
 };
 
@@ -255,10 +258,17 @@ const EV={
     const b=ahead(.4),side=Math.random()<.5?-1:1;
     for(let i=0;i<7;i++)objs.push({b:b-side*R(0,.3),d:30+R(0,28),size:R(.5,.7),kind:'ffish',vb:side*.22,ph:R(0,1.4),flip:side<0,life:9});
     S.squeak();say('Flying fish! Look how far they fly!','🐟 Flying fish! 🐟');
+  },
+  shipfire(){
+    if(fires.length)return;
+    const n=Math.random()<.5?2:3,ks=[0,1,2].sort(()=>Math.random()-.5).slice(0,n);
+    fires=ks.map(k=>({k,hp:3,born:t,ph:R(0,6),cd:0}));fireNag=t+9;
+    shake=.5;S.boom(.4);S.bell();parrotFlap=2;
+    say('Oh no! Fire on the ship! Tap the fire, or press the water button to splash it!','🔥 FIRE ON THE SHIP! 🔥');
   }
 };
 function nextEv(){
-  const busy=objs.some(o=>o.danger&&!o.gone)||storm>0;
+  const busy=objs.some(o=>o.danger&&!o.gone)||storm>0||fires.length>0;
   if(busy){nextEvent=t+3;return}
   let names=Object.keys(EV).filter(n=>n!==lastEv);const n=pick(names);lastEv=n;EV[n]();parrotFlap=1.4;
   nextEvent=t+R(10,15);
@@ -266,9 +276,58 @@ function nextEv(){
 
 /* ---------- cannon ---------- */
 function fire(){
+  if(fires.length){spray();return}
   if(!running||fireCD>0)return;fireCD=.6;S.boom();shake=Math.max(shake,.35);
   balls.push({b:heading,d:4});
   for(let i=0;i<14;i++)parts.push({hud:1,x:W/2+R(-20,20),y:H*.7,vx:R(-140,140),vy:R(-300,-120),g:-40,life:R(.6,1.2),r:R(14,30),gr:60,smoke:'235,228,215'});
+}
+
+/* ---------- fire on the ship ---------- */
+// where flames can start: left rigging, right rigging, left rail
+function spot(k){return k===0?[W*.09,H*.45]:k===1?[W*.905,H*.68]:[W*.18-9,H*.82-8]}
+const flameSz=f=>Math.min(W,H)*.075*(.5+f.hp/6)*(1+Math.min(.25,(t-f.born)*.01));
+function spray(){
+  if(!running||!fires.length||waterCD>0)return;waterCD=.35;
+  const f=fires.reduce((a,b)=>b.hp<a.hp?b:a),[tx,ty]=spot(f.k),bb=document.getElementById('fire').getBoundingClientRect(),x0=bb.left+bb.width/2,y0=bb.top+bb.height*.3;
+  S.splash(.6);S.hiss();
+  for(let i=0;i<28;i++){const T=R(.38,.48);parts.push({hud:1,x:x0+R(-12,12),y:y0,vx:(tx-x0)/T+R(-40,40),vy:(ty-flameSz(f)*.4-y0)/T-450*T+R(-50,50),g:900,life:T+.04,r:R(4,9),col:pick(['#7fd3ff','#bfe9ff','#3fa9f5'])})}
+  setTimeout(()=>hitFire(f),430);
+}
+function pour(f){
+  if(f.cd>t)return;f.cd=t+.25;const[x,y]=spot(f.k),s=flameSz(f);S.splash(.7);
+  for(let i=0;i<22;i++)parts.push({hud:1,x:x+R(-s*.5,s*.5),y:y-s*1.8+R(-20,0),vx:R(-30,30),vy:R(150,300),g:900,life:.3,r:R(4,9),col:pick(['#7fd3ff','#bfe9ff','#3fa9f5'])});
+  setTimeout(()=>hitFire(f),240);
+}
+function hitFire(f){
+  if(!fires.includes(f))return;f.hp--;S.hiss();const[x,y]=spot(f.k),s=flameSz(f);
+  for(let i=0;i<7;i++)parts.push({hud:1,x:x+R(-s*.4,s*.4),y:y-s*.5,vx:R(-30,30),vy:R(-110,-50),g:-10,life:R(1,1.6),r:s*R(.2,.35),gr:s*.5,smoke:'235,240,245'});
+  if(f.hp>0)return;
+  fires=fires.filter(g=>g!==f);addGold(1);
+  for(let i=0;i<14;i++)parts.push({hud:1,x,y:y-s*.3,vx:R(-180,180),vy:R(-260,-80),g:700,life:R(.5,.9),r:R(3,6),col:'#bfe9ff'});
+  if(fires.length)say(pick(['Splash! That one is out!','Sizzle! Good job! Now the next one!','Psssh! Keep going, Captain!']));
+  else{addGold(5);hudCoins(16);S.fanfare();parrotFlap=2;say('Hooray! You put out the fire, Captain! The ship is safe!','🚒 Fire is out! 🎉');nextEvent=Math.max(nextEvent,t+6)}
+}
+function drawFires(){
+  for(const f of fires){
+    const[x,y]=spot(f.k),s=flameSz(f),fl=1+.1*Math.sin(t*17+f.ph)*Math.sin(t*7+f.ph);
+    const g=ctx.createRadialGradient(x,y-s*.5,0,x,y-s*.5,s*2.6);g.addColorStop(0,'rgba(255,150,50,'+(.35+night*.25)*fl+')');g.addColorStop(1,'rgba(255,120,30,0)');
+    ctx.fillStyle=g;ctx.fillRect(x-s*2.6,y-s*3.1,s*5.2,s*5.2);
+    ctx.fillStyle='rgba(30,14,4,.55)';ctx.beginPath();ctx.ellipse(x,y,s*.6,s*.15,0,0,7);ctx.fill();
+    for(const[k,c]of[[1,'#e3301a'],[.76,'#ff8a1a'],[.52,'#ffd23f'],[.28,'#fff7cf']])for(const j of[-1,1,0]){
+      const w=s*.3*k*(j?.72:1),h=s*(j?.95:1.35)*k*(1+.14*Math.sin(t*12+j*2.1+f.ph)),cx=x+j*s*.27*k,by=y+s*.04,sw=Math.sin(t*9+j+f.ph)*s*.12*k;
+      ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(cx-w,by);ctx.bezierCurveTo(cx-w*1.1,by-h*.5,cx+sw-w*.2,by-h*.7,cx+sw,by-h);ctx.bezierCurveTo(cx+sw+w*.2,by-h*.7,cx+w*1.1,by-h*.5,cx+w,by);ctx.quadraticCurveTo(cx,by+w*.5,cx-w,by);ctx.fill()}
+  }
+}
+function fireTick(dt){
+  waterCD-=dt;const fb=document.getElementById('fire'),want=fires.length?'SPLASH!':'BOOM!';
+  if(fb.textContent!==want){fb.textContent=want;fb.classList.toggle('water',fires.length>0)}
+  if(!fires.length)return;
+  fb.classList.add('glow');
+  if(Math.random()<dt*6)S.crackle();
+  for(const f of fires){const[x,y]=spot(f.k),s=flameSz(f);
+    if(Math.random()<dt*9)parts.push({hud:1,x:x+R(-s*.3,s*.3),y:y-s*.6,vx:R(-25,25),vy:R(-170,-90),g:-20,life:R(.6,1.2),r:R(1.5,3.5),col:pick(['#ffd23f','#ff8a1a']),glow:1});
+    if(Math.random()<dt*2.5)parts.push({hud:1,x:x+R(-s*.2,s*.2),y:y-s*1.2,vx:R(-15,15),vy:R(-60,-30),g:-5,life:R(1.5,2.4),r:s*R(.25,.4),gr:s*.35,smoke:'70,64,64'})}
+  if(t>fireNag){fireNag=t+9;parrotFlap=1.4;S.squawk();say(pick(['Squawk! Fire! Splash it with water!','Quick, Captain! Tap the fire!','Press the blue button to splash the fire!']))}
 }
 
 /* ---------- input ---------- */
@@ -302,6 +361,8 @@ const CMDS=[
   [/^(bottle|message)$/,()=>summon('bottle'),'🍾'],
   [/^(iceberg|ice|penguins?)$/,()=>summon('iceberg'),'🐧'],
   [/^(fish|fishes|flying)$/,()=>summon('flyingfish'),'🐟'],
+  [/^(water|splash|squirt|spray|hose|wash|out)$/,()=>spray(),'💧 Splash!'],
+  [/^(flames?|burning|smoke)$/,()=>summon('shipfire'),'🔥'],
 ];
 let summonAt=-99;
 function summon(n){if(!running||t-summonAt<4)return;summonAt=t;lastEv=n;EV[n]();parrotFlap=1.4;nextEvent=t+R(10,15)}
@@ -346,6 +407,7 @@ btnFx(micBtn,toggleMic);
 
 const wheelGeom=()=>{const r=Math.min(W,H)*.25;return{x:W/2,y:H-r*.5,r}};
 let dragging=false,lastAng=0;
+cv.addEventListener('pointerdown',e=>{for(const f of fires){const[x,y]=spot(f.k),s=flameSz(f);if(Math.hypot(e.clientX-x,e.clientY-(y-s*.5))<s*1.3){pour(f);return}}});
 cv.addEventListener('pointerdown',e=>{const g=wheelGeom(),dx=e.clientX-g.x,dy=e.clientY-g.y;if(Math.hypot(dx,dy)<g.r*1.5){dragging=true;lastAng=Math.atan2(dy,dx);cv.setPointerCapture(e.pointerId)}});
 cv.addEventListener('pointermove',e=>{if(!dragging)return;const g=wheelGeom(),a=Math.atan2(e.clientY-g.y,e.clientX-g.x);drag=clamp(drag+wrap(a-lastAng),-Math.PI*2.5,Math.PI*2.5);lastAng=a});
 const up=()=>dragging=false;cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
@@ -908,7 +970,7 @@ function update(dt){
   balls=balls.filter(b=>!b.done);
   objs=objs.filter(o=>!o.gone);
   if(!objs.some(o=>o.danger))document.getElementById('fire').classList.remove('glow');
-  parrotFlap=Math.max(0,parrotFlap-dt);
+  parrotFlap=Math.max(0,parrotFlap-dt);fireTick(dt);
   for(const p of parts){p.vy+=p.g*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;if(p.gr)p.r+=p.gr*dt}
   parts=parts.filter(p=>p.life>0);
   if(parts.length>600)parts.splice(0,parts.length-600);
@@ -920,14 +982,14 @@ function render(){
   // the sea stays level with the real world while the iPad (the ship's wheel) turns
   ctx.save();ctx.translate(W/2,H/2);ctx.rotate(-(tiltOn?tiltSm:0)+Math.sin(t*.8)*.02);ctx.translate(-W/2,-H/2+Math.sin(t*1.2)*6);
   drawWorld();ctx.restore();
-  drawShip();drawLantern();drawParrot();drawWheel();
+  drawShip();drawLantern();drawParrot();drawWheel();drawFires();
   for(const p of parts)if(p.hud)drawPart(p);
   drawCompass(tiltSm+drag);
   ctx.restore();
   vignette();
   if(flash>0){ctx.fillStyle='rgba(255,255,240,'+(flash*.6)+')';ctx.fillRect(0,0,W,H)}
 }
-let parrotFlap=0,jellyAt=-9,shootS=null;
+let parrotFlap=0,jellyAt=-9,shootS=null,fires=[],waterCD=0,fireNag=0;
 window.pirate={go:n=>EV[n](),clear:()=>{objs=[];parts=[]},hold:v=>{running=!v},add:o=>{o.b=heading+o.b;objs.push(o)},start,hear:w=>hearWords(w),skip:v=>{t+=v;nextEvent+=v}};requestAnimationFrame(step);
 }
 </script>

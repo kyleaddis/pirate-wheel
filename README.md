@@ -4,6 +4,7 @@ A pretend pirate ship for toddlers. Hold the iPad like a ship's wheel and turn i
 
 - **Steer by turning the iPad.** The sea stays level while the iPad tilts, like looking out of a window. You can also spin the wheel with a finger.
 - **Something new happens every 10–15 seconds**, and a pirate voice says what it is: jumping dolphins, a shark attack, a volcano eruption, a storm, the Kraken, a giant squid that squirts ink, enemy pirates, a whale, sea turtles, glowing jellyfish, flying fish, an iceberg with penguins, a message in a bottle, a mermaid, a rainbow, or a treasure island to steer into for gold.
+- **Fire on the ship!** Flames break out on the rigging and rail. Tap them to pour a bucket, press the blue **SPLASH!** button (BOOM! turns into it while the ship is burning), or shout "water".
 - **BOOM!** fires the cannon and **ARRR!** blows the horn. Nobody ever loses.
 - **Voice orders:** tap 🎤 and shout "fire", "left", "right", "straight" or "arr", or call up a "shark", "squid", "turtles", "jellyfish", "iceberg" and the rest.
 - **A parrot in a pirate hat** sits on the rigging and squawks along, and a ship's lantern swings as the iPad turns.
