@@ -42,7 +42,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 <body>
 <canvas id="c"></canvas>
 <div id="gold">🪙 0</div>
-<div id="tools"><button id="mic" aria-label="Voice commands on or off">🎤</button><button id="mus" aria-label="Music on or off">🎵</button><button id="ctr" aria-label="Straighten the wheel">⚓</button><button id="flip" aria-label="Swap steering direction">⇄</button></div>
+<div id="tools"><button id="mic" aria-label="Voice commands on or off">🎤</button><button id="vox" aria-label="Change the pirate voice">🗣️</button><button id="mus" aria-label="Music on or off">🎵</button><button id="ctr" aria-label="Straighten the wheel">⚓</button><button id="flip" aria-label="Swap steering direction">⇄</button></div>
 <button class="btn" id="horn" aria-label="Pirate horn">ARRR!</button>
 <button class="btn" id="fire" aria-label="Fire the cannon">BOOM!</button>
 <div id="banner"></div>
@@ -52,7 +52,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 <h1>Captain's Wheel</h1>
 <p>Hold the iPad like a ship's wheel and turn it to steer!</p>
 <button id="go">Set sail! ⛵</button>
-<small>Tip for grown-ups: lock screen rotation in Control Center first so the picture doesn't flip when the wheel turns. Hold the iPad upright facing you, then tap Set sail. No tilting? Spin the wheel with a finger instead. Tap 🎤 to give orders by voice: “fire”, “left”, “right”, “straight”, “arr”, or call up “dolphins”, “shark”, “volcano”, “storm”, “kraken”, “whale”, “treasure”, “pirates”, “rainbow”, “mermaid”, “turtles”, “squid”, “jellyfish”, “bottle”, “iceberg” or “fish”. If the ship catches fire, tap the flames, press SPLASH! or shout “water”.</small>
+<small>Tip for grown-ups: lock screen rotation in Control Center first so the picture doesn't flip when the wheel turns. Hold the iPad upright facing you, then tap Set sail. No tilting? Spin the wheel with a finger instead. Tap 🗣️ to try a different pirate voice. For the best voice, download an “Enhanced” English voice on the iPad under Settings → Accessibility → Spoken Content → Voices, then pick it with 🗣️. Tap 🎤 to give orders by voice: “fire”, “left”, “right”, “straight”, “arr”, or call up “dolphins”, “shark”, “volcano”, “storm”, “kraken”, “whale”, “treasure”, “pirates”, “rainbow”, “mermaid”, “turtles”, “squid”, “jellyfish”, “bottle”, “iceberg” or “fish”. If the ship catches fire, tap the flames, press SPLASH! or shout “water”.</small>
 </div></div>
 <script>
 {
@@ -151,14 +151,50 @@ const S={
 };
 
 /* ---------- speech + banner ---------- */
-const banner=document.getElementById('banner');let bannerT=0,voice=null,talking=false,quietAt=0;
-function pickVoice(){const v=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));voice=v.find(v=>/Daniel|Arthur|Fred|Rocko|Grandpa|Male/i.test(v.name))||v[0]||null}
-if('speechSynthesis'in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
+const banner=document.getElementById('banner');let bannerT=0,voice=null,parrotVoice=null,ranked=[],basePitch=.85,talking=false,quietAt=0,gen=0,pending=0;
+const SYN='speechSynthesis'in window;
+// rank the voices this device has: downloaded natural voices first, British-sounding men for the captain, never the joke voices
+const NOVELTY=/Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Hysterical|Deranged/i;
+const ROBOT=/Eddy|Flo\b|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley|Fred|Junior|Ralph|Kathy|Princess|Vicki|Victoria|Agnes|Bruce/i;
+const GIRL=/Samantha|Karen|Moira|Tessa|Serena|Kate|Fiona|Female|Zira|Susan|Martha|Catherine|Libby|Sonia|Allison|Ava|Zoe|Nicky|Aria|Jenny/i;
+function voiceScore(v){const n=v.name+' '+v.voiceURI;if(NOVELTY.test(v.name))return -999;let sc=0;
+  if(ROBOT.test(v.name))sc-=60;
+  if(/premium/i.test(n))sc+=45;else if(/enhanced/i.test(n))sc+=35;
+  if(/siri/i.test(n))sc+=30;if(/natural|neural|online/i.test(n))sc+=35;if(/google/i.test(n))sc+=15;
+  if(/en[-_](GB|IE|AU|NZ)/i.test(v.lang))sc+=8;else if(/en[-_]US/i.test(v.lang))sc+=3;
+  if(/Daniel|Arthur|Oliver|Malcolm|Gordon|\bLee\b|Aaron|\bTom\b|Evan|Nathan|\bAlex\b|Jamie|Rishi|Ryan|\bGuy\b|Thomas|George|\bMale/i.test(v.name))sc+=12;
+  return sc}
+let savedVoice='';try{savedVoice=localStorage.getItem('pw-voice')||''}catch(e){}
+function pickVoice(){
+  const seen={};ranked=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)&&voiceScore(v)>-100&&!seen[v.name]&&(seen[v.name]=1)).sort((a,b)=>voiceScore(b)-voiceScore(a));
+  voice=ranked.find(v=>v.name===savedVoice)||ranked[0]||null;
+  parrotVoice=ranked.find(v=>v!==voice&&GIRL.test(v.name)&&voiceScore(v)>-50)||voice;
+  basePitch=voice&&voiceScore(voice)>=30?.92:.8;
+}
+if(SYN){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
+// the music drops down while someone is talking so the words are easy to hear
+function duck(on){if(musicG&&musicOn&&ac)musicG.gain.setTargetAtTime(on?.2:.55,ac.currentTime,.12)}
+// speak a line one sentence at a time: excited sentences a little faster and higher, the parrot high and squawky
+function speak(txt,parrot){
+  const g=gen,bits=txt.replace(/[^\p{L}\p{N}\s!?,.']/gu,'').match(/[^!?.]+[!?.]*/g)||[];
+  for(let b of bits){b=b.trim();if(!b)continue;const u=new SpeechSynthesisUtterance(b),ex=/!$/.test(b),q=/\?$/.test(b);
+    if(parrot){u.voice=parrotVoice;u.pitch=1.9;u.rate=1.12}
+    else{u.voice=voice;u.pitch=basePitch+(ex?.08:q?.12:0);u.rate=ex?1:.92}
+    u.volume=1;pending++;talking=true;
+    u.onstart=()=>{if(g===gen)duck(1)};
+    u.onend=u.onerror=()=>{if(g!==gen)return;if(--pending<=0){pending=0;talking=false;quietAt=performance.now();duck(0)}};
+    speechSynthesis.speak(u)}
+}
 function say(txt,show){
   banner.textContent=show||txt;banner.classList.add('show');clearTimeout(bannerT);bannerT=setTimeout(()=>banner.classList.remove('show'),3800);
-  if(!('speechSynthesis'in window))return;
-  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt.replace(/[^\p{L}\p{N}\s!?,.']/gu,''));if(voice)u.voice=voice;u.pitch=.75;u.rate=.95;u.volume=1;u.onstart=()=>talking=true;u.onend=u.onerror=()=>{talking=false;quietAt=performance.now()};talking=true;speechSynthesis.speak(u)}catch(e){}
+  if(!SYN)return;
+  try{speechSynthesis.cancel();gen++;pending=0;speak(txt,/^\s*squawk/i.test(txt))}catch(e){}
 }
+// the parrot chimes in after the captain
+const ECHO={dolphins:'Squawk! Dolphins!',shark:'Shark! Shark! Squawk!',volcano:'Hot hot hot! Squawk!',treasure:'Pieces of eight!',storm:'Batten down the hatches!',
+  kraken:'Kraken! Kraken!',whale:'Thar she blows!',pirates:'Scallywags! Squawk!',rainbow:'Pretty! Pretty!',mermaid:'Hello, mermaid!',turtles:'Slow and steady! Squawk!',
+  squid:'Squishy squid!',jellyfish:'Wibble wobble!',bottle:'Polly wants the bottle!',iceberg:'Brrr! Cold toes!',flyingfish:'Fish can fly! Squawk!',shipfire:'Fire! Fire! Squawk!'};
+function parrotEcho(n){if(!SYN||!ECHO[n])return;if(n!=='shipfire'&&Math.random()<.35)return;try{speak(ECHO[n],true)}catch(e){}}
 
 /* ---------- world helpers ---------- */
 const hy=()=>H*.42;
@@ -270,7 +306,7 @@ const EV={
 function nextEv(){
   const busy=objs.some(o=>o.danger&&!o.gone)||storm>0||fires.length>0;
   if(busy){nextEvent=t+3;return}
-  let names=Object.keys(EV).filter(n=>n!==lastEv);const n=pick(names);lastEv=n;EV[n]();parrotFlap=1.4;
+  let names=Object.keys(EV).filter(n=>n!==lastEv);const n=pick(names);lastEv=n;EV[n]();parrotFlap=1.4;parrotEcho(n);
   nextEvent=t+R(10,15);
 }
 
@@ -334,7 +370,7 @@ function fireTick(dt){
 const btnFx=(el,fn)=>el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();el.classList.add('hit');setTimeout(()=>el.classList.remove('hit'),120);fn()});
 btnFx(document.getElementById('fire'),fire);
 btnFx(document.getElementById('horn'),()=>{S.horn();setTimeout(S.squawk,500);parrotFlap=1.6;say(pick(['Squawk! Pieces of eight!','Arrr! Ahoy, me hearties!','Yo ho ho!','Arrr! Full speed ahead!','Shiver me timbers!','Ahoy, Captain!','Hoist the sails!']))});
-btnFx(document.getElementById('mus'),()=>{musicOn=!musicOn;if(musicG)musicG.gain.value=musicOn?.55:0;document.getElementById('mus').style.opacity=musicOn?1:.45});
+btnFx(document.getElementById('mus'),()=>{musicOn=!musicOn;if(musicG){musicG.gain.cancelScheduledValues(0);musicG.gain.value=musicOn?.55:0}document.getElementById('mus').style.opacity=musicOn?1:.45});
 btnFx(document.getElementById('ctr'),()=>{base=null;drag=0;S.bell();say('Wheel straight ahead!')});
 btnFx(document.getElementById('flip'),()=>{dir=-dir;say('Steering swapped!')});
 
@@ -365,7 +401,7 @@ const CMDS=[
   [/^(flames?|burning|smoke)$/,()=>summon('shipfire'),'🔥'],
 ];
 let summonAt=-99;
-function summon(n){if(!running||t-summonAt<4)return;summonAt=t;lastEv=n;EV[n]();parrotFlap=1.4;nextEvent=t+R(10,15)}
+function summon(n){if(!running||t-summonAt<4)return;summonAt=t;lastEv=n;EV[n]();parrotFlap=1.4;parrotEcho(n);nextEvent=t+R(10,15)}
 const heard=document.getElementById('heard');let heardT=0;
 function hearWords(words){
   // ignore what the game's own voice is saying through the speaker
@@ -404,6 +440,13 @@ function toggleMic(){
 }
 function sayMic(){say('I am listening, Captain! Shout fire!','🎤 Shout “FIRE!”')}
 btnFx(micBtn,toggleMic);
+btnFx(document.getElementById('vox'),()=>{
+  if(!SYN||!ranked.length){say('This device has no voices to choose from.');return}
+  const top=ranked.slice(0,8),i=(top.indexOf(voice)+1)%top.length;voice=top[i];basePitch=voiceScore(voice)>=30?.92:.8;
+  try{localStorage.setItem('pw-voice',voice.name)}catch(e){}
+  heard.textContent='🗣️ '+voice.name.replace(/\s*\(.*\)/,'');heard.classList.add('show');clearTimeout(heardT);heardT=setTimeout(()=>heard.classList.remove('show'),2500);
+  say('Ahoy! This be my pirate voice, Captain!');
+});
 
 const wheelGeom=()=>{const r=Math.min(W,H)*.25;return{x:W/2,y:H-r*.5,r}};
 let dragging=false,lastAng=0;

@@ -8,6 +8,7 @@ A pretend pirate ship for toddlers. Hold the iPad like a ship's wheel and turn i
 - **BOOM!** fires the cannon and **ARRR!** blows the horn. Nobody ever loses.
 - **Voice orders:** tap 🎤 and shout "fire", "left", "right", "straight" or "arr", or call up a "shark", "squid", "turtles", "jellyfish", "iceberg" and the rest.
 - **A parrot in a pirate hat** sits on the rigging and squawks along, and a ship's lantern swings as the iPad turns.
+- **Pirate voices:** the captain picks the best English voice the iPad has, speaks one sentence at a time, and the music dips while he talks. The parrot chimes in with its own squawky voice. 🗣️ tries a different voice; for the nicest one, download an "Enhanced" English voice under Settings → Accessibility → Spoken Content → Voices.
 - **A day at sea** lasts five minutes, from blue sky through sunset to a starry night and back.
 - A sea shanty and ocean waves play throughout. 🎵 turns the music off.
 
