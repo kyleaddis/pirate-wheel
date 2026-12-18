@@ -52,7 +52,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 <h1>Captain's Wheel</h1>
 <p>Hold the iPad like a ship's wheel and turn it to steer!</p>
 <button id="go">Set sail! ⛵</button>
-<small>Tip for grown-ups: lock screen rotation in Control Center first so the picture doesn't flip when the wheel turns. Hold the iPad upright facing you, then tap Set sail. No tilting? Spin the wheel with a finger instead. Tap 🗣️ to try a different pirate voice. For the best voice, download an “Enhanced” English voice on the iPad under Settings → Accessibility → Spoken Content → Voices, then pick it with 🗣️. Tap 🎤 to give orders by voice: “fire”, “left”, “right”, “straight”, “arr”, or call up “dolphins”, “shark”, “volcano”, “storm”, “kraken”, “whale”, “treasure”, “pirates”, “rainbow”, “mermaid”, “turtles”, “squid”, “jellyfish”, “bottle”, “iceberg” or “fish”. If the ship catches fire, tap the flames, press SPLASH! or shout “water”.</small>
+<small>Tip for grown-ups: lock screen rotation in Control Center first so the picture doesn't flip when the wheel turns. Hold the iPad upright facing you, then tap Set sail. No tilting? Spin the wheel with a finger instead. Tap 🗣️ to try a different pirate voice. For the best voice, download an “Enhanced” English voice on the iPad under Settings → Accessibility → Spoken Content → Voices, then pick it with 🗣️. Tap 🎤 to give orders by voice: “fire”, “left”, “right”, “straight”, “arr”, or call up “dolphins”, “shark”, “volcano”, “storm”, “kraken”, “whale”, “treasure”, “pirates”, “rainbow”, “mermaid”, “turtles”, “squid”, “jellyfish”, “bottle”, “iceberg” or “fish”. Tap the parrot to make it talk, and tap sea creatures to say hello. If the ship catches fire, tap the flames, press SPLASH! or shout “water”.</small>
 </div></div>
 <script>
 {
@@ -141,6 +141,8 @@ const S={
   coin(){if(!ac)return;const at=ac.currentTime;tone(88,at,.08,'square',.08,sfxG);tone(93,at+.08,.25,'square',.08,sfxG)},
   horn(){if(!ac)return;const at=ac.currentTime;[45,52,45.1].forEach(n=>tone(n,at,1.4,'sawtooth',.16,sfxG))},
   bell(){if(!ac)return;const at=ac.currentTime;for(const k of[0,.5]){tone(88,at+k,1.5,'sine',.22,sfxG);tone(95,at+k,1,'sine',.08,sfxG)}},
+  wind(d=4){noise(d,450,'bandpass',.4,.5);noise(d*.8,950,'bandpass',.2,.8,.3)},
+  jingle(){if(!ac)return;const at=ac.currentTime;for(let i=0;i<14;i++)tone(R(100,106),at+i*.12+R(0,.03),.08,'square',.035,sfxG)},
   blow(){noise(1.4,700,'bandpass',.45,.5)},
   magic(){if(!ac)return;const at=ac.currentTime;[81,84,88,91,96].forEach((n,i)=>tone(n,at+i*.09,.4,'sine',.12,sfxG))},
   squawk(){sweep(1900,900,.14,'sawtooth',.1);sweep(1700,1000,.2,'sawtooth',.09,.17)},
@@ -188,13 +190,15 @@ function speak(txt,parrot){
 function say(txt,show){
   banner.textContent=show||txt;banner.classList.add('show');clearTimeout(bannerT);bannerT=setTimeout(()=>banner.classList.remove('show'),3800);
   if(!SYN)return;
+  if(!/^\s*squawk/i.test(txt))lastLine=(txt.match(/[^!?.]+[!?.]?/)||[''])[0].trim();
   try{speechSynthesis.cancel();gen++;pending=0;speak(txt,/^\s*squawk/i.test(txt))}catch(e){}
 }
 // the parrot chimes in after the captain
 const ECHO={dolphins:'Squawk! Dolphins!',shark:'Shark! Shark! Squawk!',volcano:'Hot hot hot! Squawk!',treasure:'Pieces of eight!',storm:'Batten down the hatches!',
   kraken:'Kraken! Kraken!',whale:'Thar she blows!',pirates:'Scallywags! Squawk!',rainbow:'Pretty! Pretty!',mermaid:'Hello, mermaid!',turtles:'Slow and steady! Squawk!',
-  squid:'Squishy squid!',jellyfish:'Wibble wobble!',bottle:'Polly wants the bottle!',iceberg:'Brrr! Cold toes!',flyingfish:'Fish can fly! Squawk!',shipfire:'Fire! Fire! Squawk!'};
-function parrotEcho(n){if(!SYN||!ECHO[n])return;if(n!=='shipfire'&&Math.random()<.35)return;try{speak(ECHO[n],true)}catch(e){}}
+  squid:'Squishy squid!',jellyfish:'Wibble wobble!',bottle:'Polly wants the bottle!',iceberg:'Brrr! Cold toes!',flyingfish:'Fish can fly! Squawk!',hurricane:'Hold on to your feathers!',tornado:'Twister! Twister! Squawk!',blizzard:'Brrr! Brrr! Squawk!',
+  santa:'Ho ho ho! Squawk!',presents:'Presents for me?',ghosts:'Boo! Squawk!',pumpkins:'Pumpkins! Squawk!',bunny:'Hop hop hop!',eggs:'Eggs! Eggs! Squawk!',fireworks:'Ooh! Aah! Squawk!',shipfire:'Fire! Fire! Squawk!'};
+function parrotEcho(n){if(!SYN||!ECHO[n])return;if(n!=='shipfire'&&Math.random()<.35)return;parrotSay(ECHO[n])}
 
 /* ---------- world helpers ---------- */
 const hy=()=>H*.42;
@@ -301,12 +305,46 @@ const EV={
     fires=ks.map(k=>({k,hp:3,born:t,ph:R(0,6),cd:0}));fireNag=t+9;
     shake=.5;S.boom(.4);S.bell();parrotFlap=2;
     say('Oh no! Fire on the ship! Tap the fire, or press the water button to splash it!','🔥 FIRE ON THE SHIP! 🔥');
-  }
+  },
+  hurricane(){if(hurricane>0||snow>0)return;hurricane=16;storm=16;flash=1;S.thunder();S.wind(6);shake=.6;parrotFlap=2;
+    say('Hurricane! Hold on tight, Captain! Keep turning the wheel!','🌀 HURRICANE! 🌀')},
+  tornado(){
+    objs.push({kind:'tornado',b:ahead(.35),d:85,vd:-3,size:2,home:.06,danger:1,hitW:.16,wob:R(0,6),
+      onHit(o){o.gone=1;spin=2.4;shake=1;S.wind(3);S.squeak();addGold(2);say('Wheee! The tornado spun our ship around and around!','🌪️ Wheee! 🌪️')}});
+    S.wind(4);say('A tornado! Steer away from the twister!','🌪️ TORNADO! 🌪️')},
+  blizzard(){if(snow>0||hurricane>0)return;snow=18;S.wind(4);parrotFlap=2;say('A blizzard! Look at all the snow! Brrr!','❄️ BLIZZARD! ❄️')},
+  santa(){if(sleigh)return;sleigh={t0:t,dir:Math.random()<.5?1:-1,drop:t+2.2};S.jingle();say('Ho ho ho! It is Santa and his reindeer! Catch the presents!','🎅 Santa! 🎅')},
+  presents(){const b=ahead(.4);for(let i=0;i<4;i++)objs.push(presentObj(b+R(-.3,.3),60+i*8,0));S.jingle();say('Presents floating in the sea! Steer to catch them!','🎁 Presents! 🎁')},
+  ghosts(){
+    objs.push({kind:'ghostship',b:ahead(.4),d:72,size:1.8,vd:-5,vb:.03,danger:1,shoot:1,hp:3,hitW:.3,
+      onShot(o){o.hp--;S.magic();burst(o.px,o.py-(o.psz||60)*.5,20,()=>({col:'#c8ffe8'}));if(o.hp<=0){o.sink=1;addGold(6);hudCoins(10);say('The ghosts giggled and floated away! Hee hee!','👻 Bye bye ghosts!')}else say(pick(['Boo! Hee hee!','The ghost says: you found me!','Ha ha! Boo to you too!']))},
+      onHit(o){shake=.4;S.magic();say('Boo! The ghosts said boo! Then they laughed! Ha ha!','👻 BOO! 👻')}});
+    document.getElementById('fire').classList.add('glow');say('A ghost ship! The friendly ghosts want to play! Fire the cannon to say boo!','👻 GHOST SHIP! 👻')},
+  pumpkins(){const b=ahead(.4);for(let i=0;i<4;i++)objs.push({kind:'pumpkin',b:b+R(-.3,.3),d:60+i*8,size:.9,hitW:.18,ph:R(0,6),
+      onHit(o){o.gone=1;S.coin();addGold(2);hudCoins(4);say(pick(['A jack o lantern!','A glowing pumpkin!','Pumpkin treasure!']))}});
+    say('Glowing pumpkins! Steer to catch them!','🎃 Pumpkins! 🎃')},
+  bunny(){objs.push({kind:'bunnyisle',b:ahead(.5),d:96,size:2,hitW:.38,
+      onHit(o){o.gone=1;S.fanfare();addGold(8);for(let i=0;i<12;i++)parts.push({hud:1,x:W/2+R(-60,60),y:H*.55,vx:R(-260,260),vy:R(-700,-350),g:900,life:R(1.2,1.8),e:pick(['🥚','🐣','🍬','🐰']),r:R(30,46)});
+        say('The Easter bunny gave you eggs and treats! Hooray!','🐰 Happy Easter! 🐰')}});
+    say('The Easter bunny is on that island! Steer there!','🐰 Easter Bunny Island!')},
+  eggs(){const b=ahead(.4),cols=[['#ffb3c8','#e84f8a'],['#b3e5ff','#2a7fd4'],['#fff3a3','#e0a100'],['#c8f7c5','#2e9a46'],['#e0c3ff','#7e3fc4']];
+    for(let i=0;i<5;i++){const c=pick(cols);objs.push({kind:'egg',b:b+R(-.3,.3),d:58+i*7,size:.9,hitW:.18,ph:R(0,6),c:c[0],c2:c[1],
+      onHit(o){o.gone=1;S.magic();addGold(2);parts.push({hud:1,x:W/2,y:H*.5,vx:R(-80,80),vy:-500,g:700,life:1.6,e:'🐣',r:60});say(pick(['An Easter egg! A chick hatched! Peep peep!','A pretty egg!','Peep peep! Hello, little chick!']))}})}
+    say('Easter eggs floating in the sea! Catch them!','🥚 Easter eggs! 🥚')},
+  fireworks(){const cols=HOLI==='july4'?['#ff3b30','#ffffff','#0a84ff']:['#ff3b30','#ffcc00','#34c759','#0a84ff','#ff2d95','#ffffff'];
+    for(let i=0;i<9;i++)setTimeout(()=>{if(!running)return;const x=R(W*.15,W*.85),T=R(1,1.3),vy=-H*R(.3,.38),y0=hy();parts.push({x,y:y0,vx:R(-20,20),vy,g:200,life:T,r:3,col:'#fff3c4',glow:1});sweep(400,1400,T,'sine',.05);
+      setTimeout(()=>fireworkBurst(x,y0+vy*T+100*T*T,cols),T*1000)},i*700);
+    say(HOLI==='july4'?'Fireworks! Happy Fourth of July!':'Fireworks! Happy New Year!','🎆 Fireworks! 🎆')}
 };
+function presentObj(b,d,z){return{kind:'present',b,d,z,size:.9,hitW:.2,c:pick(['#e53935','#1e88e5','#43a047','#8e24aa']),ph:R(0,6),
+  onHit(o){o.gone=1;S.fanfare();addGold(3);hudCoins(5);say(pick(['A present from Santa! Hooray!','Ho ho ho! A present!','You caught a present!']))}}}
 function nextEv(){
-  const busy=objs.some(o=>o.danger&&!o.gone)||storm>0||fires.length>0;
+  const busy=objs.some(o=>o.danger&&!o.gone)||storm>0||hurricane>0||fires.length>0;
   if(busy){nextEvent=t+3;return}
-  let names=Object.keys(EV).filter(n=>n!==lastEv);const n=pick(names);lastEv=n;EV[n]();parrotFlap=1.4;parrotEcho(n);
+  let names=Object.keys(EV).filter(n=>n!==lastEv&&!HOLIDAY_EVENTS.includes(n));let n=pick(names);
+  if(HOLI&&HEV[HOLI]&&Math.random()<.35){const hn=HEV[HOLI].filter(x=>x!==lastEv);if(hn.length)n=pick(hn)}
+  if(HOLI==='christmas'&&n!=='blizzard'&&Math.random()<.08)n='blizzard';
+  lastEv=n;EV[n]();parrotFlap=1.4;parrotEcho(n);
   nextEvent=t+R(10,15);
 }
 
@@ -374,6 +412,28 @@ btnFx(document.getElementById('mus'),()=>{musicOn=!musicOn;if(musicG){musicG.gai
 btnFx(document.getElementById('ctr'),()=>{base=null;drag=0;S.bell();say('Wheel straight ahead!')});
 btnFx(document.getElementById('flip'),()=>{dir=-dir;say('Steering swapped!')});
 
+/* ---------- tapping the parrot and the sea ---------- */
+let tapAt=-9;
+function worldPt(x,y){const dx=x-W/2,dy=y-H/2,c=Math.cos(-wA),sn=Math.sin(-wA);return[dx*c-dy*sn+W/2,dx*sn+dy*c+H/2-wB]}
+const TAPS={dolphin:['squeak','Eee eee! Hello, dolphin!'],shark:['chomp','Chomp chomp! Silly shark!'],whale:['blow','Hello, big whale!'],turtle:['magic','Hello, sea turtle!'],
+  jelly:['boing','Boing! Wiggly jellyfish!'],kraken:['rumble','Blub blub, said the Kraken!'],squid:['splat','Squishy squid!'],mermaid:['magic','The mermaid waves hello!'],
+  iceberg:['squeak','The penguins say hello!'],volcano:['rumble','A volcano! Hot hot hot!'],island:['bell','Treasure island! Steer there!'],bunnyisle:['magic','The Easter bunny! Hop hop!'],
+  pirates:['boom','Arrr! Silly pirates!'],ghostship:['magic','Boo! Hee hee!'],tornado:['thunder','A tornado! Steer away!'],ffish:['squeak','Flying fish!']};
+function tapCreature(o){
+  o.hop=1;
+  if(['present','egg','pumpkin','bottle'].includes(o.kind)&&o.onHit&&!o.hit&&!(o.z>0)){o.hit=1;o.onHit(o);return}
+  const rr=TAPS[o.kind];if(!rr)return;if(S[rr[0]])S[rr[0]]();if(performance.now()-tapAt>1500){tapAt=performance.now();say(rr[1])}
+}
+cv.addEventListener('pointerdown',e=>{
+  if(!running)return;const x=e.clientX,y=e.clientY,h=Math.min(W,H)*.13;
+  if(x>W*.9-h*.5&&x<W*.9+h*.55&&y>H*.5-h*.95&&y<H*.5+h*.4){parrotTalk();return}
+  const g=wheelGeom();if(Math.hypot(x-g.x,y-g.y)<g.r*1.4)return;
+  for(const f of fires){const[fx,fy]=spot(f.k);if(Math.hypot(x-fx,y-fy)<flameSz(f)*1.4)return}
+  const[wx,wy]=worldPt(x,y);let best=null;
+  for(const o of objs){if(o.px==null||o.gone||o.sink)continue;const rad=Math.max(34,(o.psz||40)*.75);if(Math.hypot(o.px-wx,o.py-wy)<rad&&(!best||o.d<best.d))best=o}
+  if(best)tapCreature(best);
+});
+
 /* ---------- voice commands ---------- */
 const CMDS=[
   [/^(fire|fired|fires|fight|boom|shoot|cannon|canon|bang|pow)$/,()=>fire(),'💥 FIRE!'],
@@ -399,6 +459,17 @@ const CMDS=[
   [/^(fish|fishes|flying)$/,()=>summon('flyingfish'),'🐟'],
   [/^(water|splash|squirt|spray|hose|wash|out)$/,()=>spray(),'💧 Splash!'],
   [/^(flames?|burning|smoke)$/,()=>summon('shipfire'),'🔥'],
+  [/^(hurricane|hurricanes|wind|windy)$/,()=>summon('hurricane'),'🌀'],
+  [/^(tornado|tornados|tornadoes|twister|twisters)$/,()=>summon('tornado'),'🌪️'],
+  [/^(blizzard|blizzards|snow|snowing|snowy|snowstorm)$/,()=>summon('blizzard'),'❄️'],
+  [/^(santa|santas|christmas|sleigh|reindeer|rudolph)$/,()=>summon('santa'),'🎅'],
+  [/^(presents?|gifts?)$/,()=>summon('presents'),'🎁'],
+  [/^(ghosts?|halloween|boo|spooky)$/,()=>summon('ghosts'),'👻'],
+  [/^(pumpkins?)$/,()=>summon('pumpkins'),'🎃'],
+  [/^(bunny|bunnies|rabbit|easter)$/,()=>summon('bunny'),'🐰'],
+  [/^(eggs?)$/,()=>summon('eggs'),'🥚'],
+  [/^(fireworks?)$/,()=>summon('fireworks'),'🎆'],
+  [/^(parrot|polly|birdie|bird)$/,()=>parrotTalk(),'🦜'],
 ];
 let summonAt=-99;
 function summon(n){if(!running||t-summonAt<4)return;summonAt=t;lastEv=n;EV[n]();parrotFlap=1.4;parrotEcho(n);nextEvent=t+R(10,15)}
@@ -451,7 +522,7 @@ btnFx(document.getElementById('vox'),()=>{
 const wheelGeom=()=>{const r=Math.min(W,H)*.25;return{x:W/2,y:H-r*.5,r}};
 let dragging=false,lastAng=0;
 cv.addEventListener('pointerdown',e=>{for(const f of fires){const[x,y]=spot(f.k),s=flameSz(f);if(Math.hypot(e.clientX-x,e.clientY-(y-s*.5))<s*1.3){pour(f);return}}});
-cv.addEventListener('pointerdown',e=>{const g=wheelGeom(),dx=e.clientX-g.x,dy=e.clientY-g.y;if(Math.hypot(dx,dy)<g.r*1.5){dragging=true;lastAng=Math.atan2(dy,dx);cv.setPointerCapture(e.pointerId)}});
+cv.addEventListener('pointerdown',e=>{const g=wheelGeom(),dx=e.clientX-g.x,dy=e.clientY-g.y;if(Math.hypot(dx,dy)<g.r*1.5){dragging=true;lastAng=Math.atan2(dy,dx);try{cv.setPointerCapture(e.pointerId)}catch(_){}}});
 cv.addEventListener('pointermove',e=>{if(!dragging)return;const g=wheelGeom(),a=Math.atan2(e.clientY-g.y,e.clientX-g.x);drag=clamp(drag+wrap(a-lastAng),-Math.PI*2.5,Math.PI*2.5);lastAng=a});
 const up=()=>dragging=false;cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 
@@ -477,7 +548,7 @@ async function start(){
   try{const el=document.documentElement;(el.requestFullscreen||el.webkitRequestFullscreen).call(el).catch?.(()=>{})}catch(e){}
   try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{})}catch(e){}
   document.getElementById('start').style.display='none';
-  running=true;S.bell();say('Ahoy Captain! Turn the wheel to steer the ship!','⚓ Ahoy, Captain! ⚓');
+  running=true;S.bell();say('Ahoy Captain! '+(GREET[HOLI]?GREET[HOLI]+' ':'')+'Turn the wheel to steer the ship!',GREET[HOLI]?'⚓ '+GREET[HOLI]+' ⚓':'⚓ Ahoy, Captain! ⚓');
   setTimeout(()=>{tiltOn=gotMotion;if(!tiltOn){const h=document.getElementById('hint');h.classList.add('show');setTimeout(()=>h.classList.remove('show'),6000)}},1500);
 }
 document.getElementById('go').addEventListener('click',start);
@@ -499,6 +570,7 @@ const PAL={
   day:  {st:'#1569c4',sm:'#4fa6e8',sb:'#d6f1ff',wt:'#3a9bd8',wb:'#0a3f6e',sun:'#fff8d6',cl:'#ffffff',cs:'#b9d3ea',land:'#7aa3bd'},
   dusk: {st:'#27357f',sm:'#c0628a',sb:'#ffc070',wt:'#c98468',wb:'#182b58',sun:'#ffa94a',cl:'#ffd9c4',cs:'#9a6489',land:'#5a466f'},
   night:{st:'#040822',sm:'#101c52',sb:'#2a3a76',wt:'#1f3168',wb:'#020716',sun:'#f2f4ff',cl:'#34416f',cs:'#19224a',land:'#111a3b'},
+  snow: {st:'#8d9aa8',sm:'#b9c4cf',sb:'#e4eaef',wt:'#7d93a6',wb:'#22384c',sun:'#ffffff',cl:'#f2f5f8',cs:'#b4bfca',land:'#d2dce4'},
   storm:{st:'#262f39',sm:'#434f5b',sb:'#6a7680',wt:'#3d5160',wb:'#101b24',sun:'#cfcfcf',cl:'#5b6672',cs:'#323b45',land:'#38424b'},
   lava: {st:'#360d09',sm:'#862812',sb:'#ff9848',wt:'#a8503a',wb:'#270c12',sun:'#ffd07a',cl:'#7c4a40',cs:'#3b201d',land:'#47201a'}
 };
@@ -512,8 +584,8 @@ function palette(){
   const o={};for(const c in PAL.day)o[c]=lerpA(PAL[a][c],PAL[b][c],k);
   night=a==='night'?(b==='night'?1:1-k):(b==='night'?k:0);
   sunEl=s<150?1:s<195?1-(s-150)/45*1.15:s<262?-.15:s<300?-.15+(s-262)/38*1.15:1;
-  const sk=clamp(storm/2,0,1)*.85,lk=clamp(lava,0,1)*.75;
-  for(const c in o){if(sk)o[c]=lerpA(o[c],PAL.storm[c],sk);if(lk)o[c]=lerpA(o[c],PAL.lava[c],lk)}
+  const sk=Math.min(1,clamp(Math.max(storm,hurricane)/2,0,1)*.85+(objs.some(o=>o.kind==='tornado')?.45:0)),lk=clamp(lava,0,1)*.75,bk=clamp(snow/2,0,1)*.75;roll=clamp(hurricane/2,0,1)*.1;
+  for(const c in o){if(sk)o[c]=lerpA(o[c],PAL.storm[c],sk);if(lk)o[c]=lerpA(o[c],PAL.lava[c],lk);if(bk)o[c]=lerpA(o[c],PAL.snow[c],bk)}
   P=o;
 }
 // things on the ship get a little darker at night
@@ -562,6 +634,7 @@ function drawSky(Y,big){
     const g=ctx.createLinearGradient(0,y-s*1.2,0,y+s*.8);g.addColorStop(0,css(P.cl,.97));g.addColorStop(1,css(P.cs,.95));
     ctx.fillStyle=g;ctx.beginPath();for(const[dx,dy,r]of c.p){ctx.moveTo(x+dx*s*1.4+r*s,y+dy*s);ctx.arc(x+dx*s*1.4,y+dy*s,r*s,0,7)}ctx.fill();
   }
+  drawHurricane(Y);drawBats(Y);drawSleighSky(Y);
   // gulls
   if(night<.6&&storm<=0){ctx.strokeStyle=css(lerpA(P.st,[20,20,30],.6),.8);ctx.lineWidth=2;ctx.lineCap='round';
     for(const g of gulls){const x=bx(g.b+t*g.sp,.8),y=Y-H*g.y+Math.sin(t*.7+g.ph)*8,f=Math.sin(t*7+g.ph)*5,w=9;
@@ -591,7 +664,7 @@ function drawSea(Y,big){
   // rolling wave rows: shaded trough + lit crest + foam
   const crest=lerpA(P.sb,WHITE,.35),trough=lerpA(P.wb,[0,0,0],.25),N=16,ph=(t*speed/14)%1;
   for(let i=0;i<N;i++){
-    const f=(i+ph)/N,k=f*f,y=Y+(H*1.05-Y)*k,amp=1.2+15*k,wl=36+280*k,off=(heading*W*.72+i*131)%wl,st=Math.max(5,wl/10);
+    const f=(i+ph)/N,k=f*f,y=Y+(H*1.05-Y)*k,amp=(1.2+15*k)*(1+roll*12),wl=36+280*k,off=(heading*W*.72+i*131)%wl,st=Math.max(5,wl/10);
     const pts=[];for(let x=-big-off-wl;x<W+big+wl;x+=st)pts.push(x,y+Math.sin((x+off)/wl*Math.PI*2)*amp);
     ctx.beginPath();ctx.moveTo(pts[0],pts[1]);for(let q=2;q<pts.length;q+=2)ctx.lineTo(pts[q],pts[q+1]);
     ctx.lineTo(W+big+wl,y+amp*3.2);ctx.lineTo(-big-off-wl,y+amp*3.2);ctx.closePath();
@@ -614,7 +687,8 @@ function drawWorld(){
     ctx.fillStyle=g;ctx.beginPath();ctx.arc(p.x,p.y-z,r,0,7);ctx.fill()}
   for(const p of parts)if(!p.hud)drawPart(p);
   if(storm>0){const sk=clamp(storm/2,0,1);ctx.strokeStyle='#cfe3ff';ctx.globalAlpha=.45*sk;ctx.lineWidth=1.6;ctx.beginPath();
-    for(let i=0;i<180;i++){const x=((i*137.7+t*90)%(W+big))-big/2,y=((i*71.3+t*900)%(H+200))-100;ctx.moveTo(x,y);ctx.lineTo(x-9,y+28)}ctx.stroke();ctx.globalAlpha=1}
+    for(let i=0;i<180;i++){const x=((i*137.7+t*90)%(W+big))-big/2,y=((i*71.3+t*900)%(H+200))-100;ctx.moveTo(x,y);ctx.lineTo(x-9-roll*500,y+28)}ctx.stroke();ctx.globalAlpha=1}
+  drawWind();drawSnow(0);
   if(bolt&&flash>.5){for(const[w,c]of[[14,'rgba(190,210,255,.35)'],[4,'#fffbe8']]){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(bolt[0][0],bolt[0][1]);for(const p of bolt)ctx.lineTo(p[0],p[1]);ctx.stroke()}}
 }
 
@@ -642,12 +716,14 @@ function drawVolcano(x,wl,s,o){
     for(const sd of[-1,1,-.4]){ctx.beginPath();ctx.moveTo(x+sd*s*.1,wl-s*.76);ctx.quadraticCurveTo(x+sd*s*.3+Math.sin(t*2)*s*.02,wl-s*.45,x+sd*s*.45,wl-s*.12);ctx.stroke()}}}
   palm(x-s*.6,wl-s*.02,s*.32,-1);palm(x+s*.62,wl-s*.02,s*.26,1);
 }
-function drawIsland(x,wl,s){
+function drawIsland(x,wl,s,bunny){
   ctx.fillStyle='rgba(120,220,230,.5)';ctx.beginPath();ctx.ellipse(x,wl,s*.95,s*.14,0,0,7);ctx.fill();
   const g=ctx.createLinearGradient(0,wl-s*.3,0,wl);g.addColorStop(0,sh('#f6e2a6'));g.addColorStop(1,sh('#d9b66a'));
   ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(x,wl,s*.78,s*.26,0,Math.PI,0);ctx.fill();
   ctx.fillStyle=sh('#4f9b3f');ctx.beginPath();ctx.ellipse(x-s*.25,wl-s*.16,s*.3,s*.08,0,0,7);ctx.fill();
   palm(x-s*.35,wl-s*.15,s*.6,-1);palm(x-s*.05,wl-s*.2,s*.5,.6);
+  if(bunny){const hop=Math.abs(Math.sin(t*3))*s*.15;drawEgg(x+s*.05,wl-s*.24,s*.45,'#ffb3c8','#e84f8a',1);drawEgg(x+s*.58,wl-s*.16,s*.4,'#b3e5ff','#2a7fd4',2);
+    emoji('🐰',x+s*.32,wl-s*.42-hop,s*.5);return}
   // treasure chest with an X beside it
   const cx=x+s*.32,cy=wl-s*.2,c=s*.2;
   ctx.strokeStyle=sh('#d6312b');ctx.lineWidth=c*.18;ctx.beginPath();ctx.moveTo(cx-c*1.4,cy+c*.4);ctx.lineTo(cx-c*.8,cy+c*.75);ctx.moveTo(cx-c*.8,cy+c*.4);ctx.lineTo(cx-c*1.4,cy+c*.75);ctx.stroke();
@@ -834,7 +910,7 @@ function drawLantern(){
   ctx.restore();
 }
 function drawParrot(){
-  const h=Math.min(W,H)*.13,x=W*.9,y=H*.5,fl=parrotFlap>0,bob=Math.sin(t*2.4)*h*.03,hd=Math.sin(t*1.3)*.15+(fl?Math.sin(t*18)*.15:0);
+  const h=Math.min(W,H)*.13,x=W*.9,y=H*.5-Math.sin(clamp(parrotHop,0,1)*Math.PI)*H*.035,fl=parrotFlap>0,bob=Math.sin(t*2.4)*h*.03,hd=Math.sin(t*1.3)*.15+(fl?Math.sin(t*18)*.15:0);
   ctx.save();ctx.translate(x,y);
   ctx.strokeStyle=sh('#6b4a2a');ctx.lineWidth=Math.max(5,h*.06);ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-h*.55,h*.02);ctx.lineTo(h*.7,h*.08);ctx.stroke();
   ctx.fillStyle=sh('#1e6fd9');ctx.beginPath();ctx.moveTo(h*.06,-h*.15);ctx.lineTo(h*.32,h*.68);ctx.lineTo(h*.13,h*.72);ctx.lineTo(-h*.05,-h*.1);ctx.fill();
@@ -851,10 +927,132 @@ function drawParrot(){
   eye(-h*.06,-h*.01,h*.035,-1);
   ctx.fillStyle=sh('#e8e8e8');ctx.beginPath();ctx.moveTo(-h*.13,h*.04);ctx.quadraticCurveTo(-h*.21,h*(fl?.15:.08),-h*.13,h*(fl?.17:.1));ctx.fill();
   ctx.fillStyle=sh('#3a3a3a');ctx.beginPath();ctx.moveTo(-h*.13,-h*.06);ctx.quadraticCurveTo(-h*.33,-h*.04,-h*.26,h*.13);ctx.quadraticCurveTo(-h*.21,h*.04,-h*.13,h*.05);ctx.fill();
-  ctx.fillStyle='#1a1a1a';ctx.beginPath();ctx.ellipse(0,-h*.14,h*.21,h*.05,0,0,7);ctx.fill();ctx.beginPath();ctx.moveTo(-h*.15,-h*.15);ctx.quadraticCurveTo(0,-h*.44,h*.15,-h*.15);ctx.fill();
-  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,-h*.24,h*.035,0,7);ctx.fill();
+  parrotHat(h);
   ctx.restore();ctx.restore();
 }
+
+
+/* ---------- holidays ---------- */
+function easterDay(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;return new Date(y,mo-1,da)}
+// which holiday it is today (add ?holiday=christmas, halloween, easter, newyear or july4 to the address to preview one)
+const HOLI=(()=>{let q='';try{q=new URLSearchParams(location.search).get('holiday')||''}catch(e){}if(q)return q==='none'?'':q;
+  const d=new Date(),m=d.getMonth()+1,day=d.getDate();
+  if(m===12&&day<=30)return'christmas';if((m===12&&day===31)||(m===1&&day===1))return'newyear';if(m===10)return'halloween';if(m===7&&day<=7)return'july4';
+  const diff=(d-easterDay(d.getFullYear()))/864e5;if(diff>-15&&diff<8)return'easter';return''})();
+const HEV={christmas:['santa','presents'],halloween:['ghosts','pumpkins'],easter:['bunny','eggs'],newyear:['fireworks'],july4:['fireworks']};
+const HOLIDAY_EVENTS=['santa','presents','ghosts','pumpkins','bunny','eggs','fireworks'];
+const GREET={christmas:'Merry Christmas, Captain!',halloween:'Happy Halloween, Captain!',easter:'Happy Easter, Captain!',newyear:'Happy New Year, Captain!',july4:'Happy Fourth of July, Captain!'};
+
+/* ---------- the parrot talks when you tap it ---------- */
+let parrotHop=0,parrotAt=-9,bubble=null,lastLine='';
+const POLLY=['Squawk! Hello, Captain!','Polly wants a cracker!','Pieces of eight! Pieces of eight!','Who is a pretty bird? Me! Squawk!','Arrr! I am a pirate parrot!','Tickle tickle! Ha ha ha!',
+  'Land ho! Just kidding! Squawk!','Yo ho ho!','I love you, Captain! Squawk!','Shiver me feathers!','Steer the ship, Captain!','Boom boom! Fire the cannon!','Look at the waves! Wheee!'];
+const POLLY_HOLI={christmas:['Ho ho ho! Squawk!','Jingle bells! Jingle bells!','Santa is coming! Squawk!'],halloween:['Boo! Did I scare you? Squawk!','Trick or treat! Squawk!','Spooky spooky!'],
+  easter:['Hop hop hop! Squawk!','I love Easter eggs!','Where is the bunny?'],newyear:['Happy New Year! Squawk!','Boom! Fireworks!'],july4:['Fireworks! Boom boom!','Happy Fourth of July!']};
+function parrotSay(txt){bubble={txt:txt.replace(/^Squawk! /,'').replace(/ Squawk!$/,''),until:performance.now()+2800};if(!SYN)return;try{speak(txt,true)}catch(e){}}
+function parrotTalk(){
+  if(performance.now()-parrotAt<700)return;parrotAt=performance.now();parrotFlap=1.6;parrotHop=1;S.squawk();
+  const h=Math.min(W,H)*.13;for(let i=0;i<8;i++)parts.push({hud:1,x:W*.9+R(-h*.2,h*.2),y:H*.5-h*.3,vx:R(-120,120),vy:R(-220,-60),g:350,life:R(.7,1.1),r:R(3,6),col:pick(['#ff5a3c','#2a9d4a','#1e6fd9','#f2c12e'])});
+  let pool=POLLY.slice();if(HOLI&&POLLY_HOLI[HOLI])pool=pool.concat(POLLY_HOLI[HOLI],POLLY_HOLI[HOLI]);
+  if(snow>0)pool.push('Brrr! My feathers are cold!','Snow! Snow! Squawk!');if(hurricane>0)pool.push('Hold on to your hat! Squawk!');if(fires.length)pool.push('Fire! Splash it! Squawk!');
+  let line=pick(pool);if(lastLine&&Math.random()<.25)line='Squawk! '+lastLine;
+  if(SYN)speechSynthesis.cancel();gen++;pending=0;parrotSay(line);
+}
+function drawBubble(){
+  if(!bubble||performance.now()>bubble.until){bubble=null;return}
+  const h=Math.min(W,H)*.13,fs=Math.max(18,Math.min(W,H)*.032);ctx.font=fs+'px "Pirata One",Georgia,serif';
+  const words=bubble.txt.split(' '),lines=[''];for(const w of words){const tryL=(lines[lines.length-1]+' '+w).trim();if(ctx.measureText(tryL).width>W*.28&&lines[lines.length-1])lines.push(w);else lines[lines.length-1]=tryL}
+  const bw=Math.max(...lines.map(l=>ctx.measureText(l).width))+fs*1.2,bh=lines.length*fs*1.15+fs*.8,bx=W*.9-h*.35-bw,by=H*.5-h*1.25-bh*.4;
+  ctx.fillStyle='rgba(255,250,235,.96)';ctx.strokeStyle='#3d1f08';ctx.lineWidth=3;ctx.beginPath();
+  ctx.roundRect?ctx.roundRect(bx,by,bw,bh,fs*.6):ctx.rect(bx,by,bw,bh);ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.moveTo(bx+bw-fs*.9,by+bh-1);ctx.lineTo(bx+bw+h*.15,by+bh+fs*.7);ctx.lineTo(bx+bw-fs*.2,by+bh-1);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#4a2508';ctx.textAlign='center';ctx.textBaseline='middle';lines.forEach((l,i)=>ctx.fillText(l,bx+bw/2,by+fs*.4+fs*1.15*(i+.55)));
+}
+function parrotHat(h){
+  if(HOLI==='christmas'){ctx.fillStyle='#d62d20';ctx.beginPath();ctx.moveTo(-h*.17,-h*.13);ctx.quadraticCurveTo(-h*.05,-h*.5,h*.28,-h*.36);ctx.quadraticCurveTo(h*.12,-h*.25,h*.17,-h*.13);ctx.fill();
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(0,-h*.13,h*.2,h*.05,0,0,7);ctx.fill();ctx.beginPath();ctx.arc(h*.29,-h*.36,h*.06,0,7);ctx.fill();return}
+  if(HOLI==='halloween'){ctx.fillStyle='#2b1640';ctx.beginPath();ctx.ellipse(0,-h*.14,h*.25,h*.05,0,0,7);ctx.fill();ctx.beginPath();ctx.moveTo(-h*.13,-h*.15);ctx.lineTo(h*.08,-h*.55);ctx.lineTo(h*.13,-h*.15);ctx.fill();
+    ctx.fillStyle='#ff8a1a';ctx.fillRect(-h*.12,-h*.22,h*.24,h*.05);return}
+  if(HOLI==='easter'){for(const sd of[-1,1]){ctx.save();ctx.translate(sd*h*.07,-h*.12);ctx.rotate(sd*.25);ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(0,-h*.17,h*.055,h*.17,0,0,7);ctx.fill();
+    ctx.fillStyle='#ffb3c8';ctx.beginPath();ctx.ellipse(0,-h*.17,h*.028,h*.12,0,0,7);ctx.fill();ctx.restore()}return}
+  ctx.fillStyle='#1a1a1a';ctx.beginPath();ctx.ellipse(0,-h*.14,h*.21,h*.05,0,0,7);ctx.fill();ctx.beginPath();ctx.moveTo(-h*.15,-h*.15);ctx.quadraticCurveTo(0,-h*.44,h*.15,-h*.15);ctx.fill();
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,-h*.24,h*.035,0,7);ctx.fill();
+}
+
+/* ---------- weather: hurricane, tornado, blizzard ---------- */
+let hurricane=0,snow=0,snowDepth=0,spin=0,roll=0,wA=0,wB=0,sleigh=null;
+function drawHurricane(Y){
+  const hk=clamp(hurricane/2,0,1);if(!hk)return;
+  ctx.save();ctx.translate(W/2,Y-H*.42);ctx.rotate(t*.7);ctx.lineCap='round';
+  for(let a=0;a<4;a++){ctx.strokeStyle='rgba(38,44,54,'+.32*hk+')';ctx.lineWidth=H*.06;ctx.beginPath();
+    for(let i=0;i<50;i++){const an=a*Math.PI/2+i*.13,rr=i*H*.014;ctx.lineTo(Math.cos(an)*rr*1.6,Math.sin(an)*rr*.55)}ctx.stroke()}
+  ctx.restore();
+}
+function drawWind(){const hk=clamp(hurricane/2,0,1);if(!hk)return;const big=Math.hypot(W,H);ctx.strokeStyle='rgba(235,240,250,'+.35*hk+')';ctx.lineWidth=1.5;ctx.beginPath();
+  for(let i=0;i<40;i++){const x=((i*211.7+t*1400)%(W+big*2))-big,y=hy()-H*.4+rnd(i)*H*1.1,l=60+rnd(i+9)*140;ctx.moveTo(x,y);ctx.lineTo(x-l,y+l*.08)}ctx.stroke()}
+function drawSnow(fore){
+  const sk=clamp(snow/2,0,1);if(!sk)return;const big=Math.hypot(W,H),n=fore?28:170;ctx.fillStyle='rgba(255,255,255,'+(fore?.85:.8)*sk+')';ctx.beginPath();
+  for(let i=0;i<n;i++){const sp=fore?1.8:1,x=((i*97.3+t*(50+i%7*12)*sp)%(W+big))-big/2+Math.sin(t*1.5+i)*20,y=((i*53.1+t*(70+i%5*18)*sp)%(H+60))-30,r=fore?3.5+rnd(i)*4:1.2+rnd(i)*2.6;
+    ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,7)}ctx.fill()}
+function railPt(side,u){const T=[W/2,H*.765],P0=side<0?[-30,H*.93]:[W+30,H*.93],C=side<0?[W*.16,H*.775]:[W*.84,H*.775];
+  return[(1-u)*(1-u)*P0[0]+2*(1-u)*u*C[0]+u*u*T[0],(1-u)*(1-u)*P0[1]+2*(1-u)*u*C[1]+u*u*T[1]-Math.max(16,W*.03)*.45]}
+function drawRailSnow(){if(snowDepth<.02)return;ctx.fillStyle=sh('#f6fbff');for(const sd of[-1,1])for(let i=0;i<=30;i++){const[x,y]=railPt(sd,i/30),hh=snowDepth*Math.min(W,H)*.022*(.75+.5*rnd(i*3+sd));
+  ctx.beginPath();ctx.ellipse(x,y-hh*.3,Math.min(W,H)*.03,hh+1,0,Math.PI,0);ctx.fill()}}
+function drawTornado(o,p,wl){
+  const Y=hy(),top=Y-H*.5,s=p.sz,sway=Math.sin(t*1.3+o.wob)*s*.3,bandN=22;
+  ctx.fillStyle='rgba(60,66,78,.55)';ctx.beginPath();ctx.ellipse(p.x+sway*1.5,top,W*.22,H*.06,0,0,7);ctx.fill();
+  for(let i=0;i<bandN;i++){const u=i/(bandN-1),y=wl+(top-wl)*u,w=s*.18+(W*.11-s*.18)*u*u+s*.05,x=p.x+sway*u*1.5+Math.sin(u*7-t*5)*s*.08*(1-u*.5);
+    ctx.fillStyle='rgba('+(110-u*40)+','+(116-u*40)+','+(128-u*40)+','+(.32+.2*u)+')';ctx.beginPath();ctx.ellipse(x,y,w,Math.max(3,(wl-top)/bandN*.9),0,0,7);ctx.fill()}
+  ctx.strokeStyle='rgba(230,235,240,.4)';ctx.lineWidth=2;for(let k=0;k<5;k++){ctx.beginPath();for(let i=0;i<=20;i++){const u=i/20,y=wl+(top-wl)*u,w=s*.18+(W*.11-s*.18)*u*u;ctx.lineTo(p.x+sway*u*1.5+Math.sin(u*9-t*6+k*1.3)*w*.9,y)}ctx.stroke()}
+  ctx.fillStyle='rgba(255,255,255,.55)';for(let i=0;i<12;i++){const a=t*4+i*.52;ctx.beginPath();ctx.arc(p.x+Math.cos(a)*s*.45,wl-Math.abs(Math.sin(a))*s*.15,s*(.05+.03*rnd(i)),0,7);ctx.fill()}
+}
+
+/* ---------- holiday things ---------- */
+function drawPresent(x,y,s,c){ctx.fillStyle=c;ctx.fillRect(x-s*.25,y-s*.2,s*.5,s*.4);ctx.fillStyle='#ffd54a';ctx.fillRect(x-s*.04,y-s*.2,s*.08,s*.4);ctx.fillRect(x-s*.25,y-s*.04,s*.5,s*.08);
+  ctx.fillStyle=c;ctx.fillRect(x-s*.28,y-s*.27,s*.56,s*.09);ctx.fillStyle='#ffd54a';ctx.fillRect(x-s*.04,y-s*.27,s*.08,s*.09);
+  ctx.beginPath();ctx.ellipse(x-s*.08,y-s*.32,s*.08,s*.05,-.5,0,7);ctx.ellipse(x+s*.08,y-s*.32,s*.08,s*.05,.5,0,7);ctx.fill()}
+function drawEgg(x,y,s,c,c2,ph){ctx.save();ctx.translate(x,y);ctx.rotate(Math.sin(t*2+ph)*.2);ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(0,0,s*.2,s*.27,0,0,7);ctx.fill();
+  ctx.strokeStyle=c2;ctx.lineWidth=s*.04;ctx.beginPath();for(let i=0;i<=8;i++)ctx.lineTo(-s*.2+i*s*.05,(i%2?-.05:.03)*s);ctx.stroke();ctx.fillStyle=c2;for(const[a,b]of[[-.08,-.14],[.07,-.16],[0,.13],[-.1,.12],[.1,.11]]){ctx.beginPath();ctx.arc(a*s,b*s,s*.025,0,7);ctx.fill()}
+  ctx.fillStyle='rgba(255,255,255,.45)';ctx.beginPath();ctx.ellipse(-s*.07,-s*.12,s*.04,s*.07,-.4,0,7);ctx.fill();ctx.restore()}
+function drawPumpkin(x,y,s,lit){
+  if(lit){const g=ctx.createRadialGradient(x,y,0,x,y,s*.8);g.addColorStop(0,'rgba(255,170,40,'+(.25+night*.35)+')');g.addColorStop(1,'rgba(255,140,20,0)');ctx.fillStyle=g;ctx.fillRect(x-s*.8,y-s*.8,s*1.6,s*1.6)}
+  ctx.fillStyle=sh('#e8731c');for(const dx of[-.17,.17,0]){ctx.beginPath();ctx.ellipse(x+dx*s,y,s*(dx?.2:.22),s*.25,0,0,7);ctx.fill()}
+  ctx.strokeStyle=sh('#b5520f');ctx.lineWidth=Math.max(1,s*.02);for(const dx of[-.1,.1]){ctx.beginPath();ctx.ellipse(x+dx*s,y,s*.08,s*.24,0,0,7);ctx.stroke()}
+  ctx.fillStyle=sh('#4b7a2a');ctx.fillRect(x-s*.03,y-s*.33,s*.06,s*.1);
+  ctx.fillStyle=lit?'#ffe26b':'#3a1d05';for(const sd of[-1,1]){ctx.beginPath();ctx.moveTo(x+sd*s*.15,y-s*.02);ctx.lineTo(x+sd*s*.06,y-s*.02);ctx.lineTo(x+sd*s*.1,y-s*.1);ctx.fill()}
+  ctx.beginPath();ctx.moveTo(x-s*.16,y+s*.06);for(let i=0;i<=6;i++)ctx.lineTo(x-s*.16+i*s*.053,y+s*.06+(i%2?s*.04:0));ctx.quadraticCurveTo(x,y+s*.2,x-s*.16,y+s*.06);ctx.fill()}
+function drawGhostShip(x,wl,s,fl){
+  ctx.save();ctx.globalAlpha*=.5;const g=ctx.createRadialGradient(x,wl-s*.5,0,x,wl-s*.5,s*1.2);g.addColorStop(0,'rgba(140,255,200,.35)');g.addColorStop(1,'rgba(140,255,200,0)');ctx.fillStyle=g;ctx.fillRect(x-s*1.2,wl-s*1.7,s*2.4,s*2.4);
+  drawPirateShip(x,wl,s,fl);ctx.restore()}
+function drawSleighSky(Y){
+  if(!sleigh)return;const k=t-sleigh.t0;if(k>11){sleigh=null;return}
+  const x=sleigh.dir>0?-W*.3+k*W*.15:W*1.3-k*W*.15,y=Y-H*.22+Math.sin(k*2)*H*.02,s=Math.min(W,H)*.09,d=sleigh.dir;
+  ctx.strokeStyle='rgba(120,80,40,.8)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+d*s*.4,y-s*.1);ctx.lineTo(x+d*s*3.2,y-s*.25+Math.sin(k*6)*s*.05);ctx.stroke();
+  for(let i=0;i<3;i++){const rx=x+d*s*(1.2+i*.85),ry=y-s*.2+Math.sin(k*6+i)*s*.08;emoji('🦌',rx,ry,s*.8,d>0);
+    if(i===2){const nx=rx+d*s*.42,ny=ry-s*.05,g=ctx.createRadialGradient(nx,ny,0,nx,ny,s*.3);g.addColorStop(0,'rgba(255,40,30,.9)');g.addColorStop(1,'rgba(255,40,30,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(nx,ny,s*.3,0,7);ctx.fill();ctx.fillStyle='#ff2a1a';ctx.beginPath();ctx.arc(nx,ny,s*.06,0,7);ctx.fill()}}
+  ctx.save();ctx.translate(x,y);if(d<0)ctx.scale(-1,1);
+  emoji('🎅',-s*.05,-s*.28,s*.75);
+  ctx.fillStyle='#c62828';ctx.beginPath();ctx.moveTo(-s*.6,-s*.25);ctx.lineTo(s*.35,-s*.25);ctx.quadraticCurveTo(s*.55,-s*.25,s*.5,0);ctx.lineTo(-s*.5,s*.05);ctx.quadraticCurveTo(-s*.75,0,-s*.6,-s*.25);ctx.fill();
+  ctx.strokeStyle='#ffd54a';ctx.lineWidth=s*.06;ctx.beginPath();ctx.moveTo(-s*.55,s*.15);ctx.lineTo(s*.45,s*.15);ctx.quadraticCurveTo(s*.65,s*.15,s*.6,-s*.02);ctx.stroke();ctx.beginPath();ctx.moveTo(-s*.5,-s*.2);ctx.lineTo(s*.4,-s*.2);ctx.stroke();
+  drawPresent(-s*.45,-s*.35,s*.6,'#2e7d32');ctx.restore();
+  // sparkly trail
+  for(let i=0;i<8;i++){const tx=x-d*s*(.8+i*.35),ty=y+Math.sin(k*2-i*.3)*H*.01;ctx.fillStyle='rgba(255,240,180,'+(.7-i*.08)*(.5+.5*Math.sin(t*9+i))+')';ctx.beginPath();ctx.arc(tx,ty,s*.05,0,7);ctx.fill()}
+  return[x,y];
+}
+function drawBats(Y){if(HOLI!=='halloween'||night<.3)return;ctx.fillStyle='rgba(20,10,30,'+night+')';
+  for(let i=0;i<5;i++){const x=bx(i*1.3+t*.08*(i%2?1:-1),.8),y=Y-H*(.2+.08*i)+Math.sin(t*1.7+i)*10,f=Math.sin(t*14+i),w=12;
+    ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x-w*.5,y-6*f-4,x-w,y-2*f);ctx.quadraticCurveTo(x-w*.6,y+2,x,y+3);ctx.quadraticCurveTo(x+w*.6,y+2,x+w,y-2*f);ctx.quadraticCurveTo(x+w*.5,y-6*f-4,x,y);ctx.fill()}}
+function drawDecor(){
+  if(HOLI==='christmas'){const cols=['#ff3b30','#ffcc00','#34c759','#0a84ff','#ff9500'];for(const sd of[-1,1])for(let i=1;i<18;i++){const[x,y]=railPt(sd,i/18),c=cols[(i+Math.floor(t*2))%5];
+    ctx.strokeStyle='rgba(30,60,20,.8)';ctx.lineWidth=1.5;if(i>1){const[px,py]=railPt(sd,(i-1)/18);ctx.beginPath();ctx.moveTo(px,py+3);ctx.quadraticCurveTo((px+x)/2,(py+y)/2+10,x,y+3);ctx.stroke()}
+    const g=ctx.createRadialGradient(x,y+8,0,x,y+8,14+night*10);g.addColorStop(0,c);g.addColorStop(1,'rgba(0,0,0,0)');ctx.globalAlpha=.35+night*.4;ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y+8,14+night*10,0,7);ctx.fill();ctx.globalAlpha=1;
+    ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(x,y+8,4,6,0,0,7);ctx.fill()}}
+  if(HOLI==='halloween'){const s=Math.min(W,H)*.09;for(const sd of[-1,1]){const[x,y]=railPt(sd,.5);drawPumpkin(x,y-s*.2,s,1)}}
+  if(HOLI==='easter'){const cols=['#ffb3c8','#b3e5ff','#fff3a3','#c8f7c5','#e0c3ff'];for(const sd of[-1,1])for(let i=1;i<14;i++){const[x,y]=railPt(sd,i/14),c=cols[i%5];
+    ctx.fillStyle=c;for(let k=0;k<5;k++){const a=k*1.2566;ctx.beginPath();ctx.arc(x+Math.cos(a)*5,y+Math.sin(a)*5,4,0,7);ctx.fill()}ctx.fillStyle='#ffd23f';ctx.beginPath();ctx.arc(x,y,3,0,7);ctx.fill()}}
+}
+function fireworkBurst(x,y,cols){S.boom(.25);setTimeout(()=>S.crackle(),300);setTimeout(()=>S.crackle(),450);const n=48,c0=pick(cols);
+  for(let i=0;i<n;i++){const a=i/n*Math.PI*2,sp=R(90,190);parts.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,g:45,life:R(1.2,1.7),r:R(2,3.2),col:Math.random()<.7?c0:pick(cols),glow:1})}}
 
 function drawObj(o){
   const p=proj(o);if(!p){o.px=null;return}
@@ -864,12 +1062,20 @@ function drawObj(o){
   if(o.kind==='mermaid')rot=Math.sin(t*3)*.25;
   if(o.sink)y+=o.sink*s*1.2;
   if(o.kind==='rock'){y-=o.z*H*.55;rot=t*6}
-  o.px=p.x;o.py=y;
+  if(o.kind==='present'&&o.z>0)y-=o.z*H*.55;
+  if(o.hop>0)y-=Math.sin(o.hop*Math.PI)*s*.35;
+  o.px=p.x;o.py=y;o.psz=s;
   const wl=y+s*.38;
   ctx.globalAlpha=o.sink?clamp(1-o.sink,0,1):1;
   if(o.danger&&!o.sink){ctx.strokeStyle='rgba(255,59,48,'+(.35+.35*Math.sin(t*8))+')';ctx.lineWidth=Math.max(2,s*.04);ctx.beginPath();ctx.ellipse(p.x,wl0,s*.8,s*.17,0,0,7);ctx.stroke()}
   if(o.kind==='volcano'){drawVolcano(p.x,wl0,s,o)}
   else if(o.kind==='island'){drawIsland(p.x,wl0,s)}
+  else if(o.kind==='bunnyisle'){drawIsland(p.x,wl0,s,1)}
+  else if(o.kind==='tornado'){drawTornado(o,p,wl0)}
+  else if(o.kind==='present'){if(!o.z){wake(p.x,wl,s*.4,.3)}drawPresent(p.x,o.z?y:wl-s*.12+Math.sin(t*2.5+o.ph)*s*.04,s,o.c)}
+  else if(o.kind==='egg'){wake(p.x,wl,s*.35,.3);drawEgg(p.x,wl-s*.15,s,o.c,o.c2,o.ph)}
+  else if(o.kind==='pumpkin'){wake(p.x,wl,s*.4,.3);drawPumpkin(p.x,wl-s*.12+Math.sin(t*2+o.ph)*s*.04,s,1)}
+  else if(o.kind==='ghostship'){wake(p.x,wl,s*.9,.4);drawGhostShip(p.x,wl,s,o.vb<0);for(let i=0;i<o.hp;i++)emoji('👻',p.x+(i-1)*s*.5,wl-s*(1.05+.12*Math.sin(t*2.2+i*2)),s*.45,i%2)}
   else if(o.kind==='pirates'){wake(p.x,wl,s*.9,.5);mirror(wl,()=>drawPirateShip(p.x,wl,s,o.vb<0));drawPirateShip(p.x,wl,s,o.vb<0)}
   else if(o.kind==='shark'&&p.tt<.6){wake(p.x,wl,s*.7,.6);drawFin(p.x,wl,s*1.4,p.x>W/2)}
   else if(o.kind==='shark'){const fl=p.x>W/2;wake(p.x,wl,s*.8,.6);afloat(wl,()=>drawShark(p.x,wl-s*.1,s*1.15,fl))}
@@ -926,13 +1132,14 @@ function drawShip(){
   ctx.beginPath();ctx.moveTo(L[0],H+5);ctx.lineTo(L[0],L[1]);ctx.quadraticCurveTo(cL[0],cL[1],T[0],T[1]);ctx.quadraticCurveTo(cR[0],cR[1],Rt[0],Rt[1]);ctx.lineTo(Rt[0],H+5);ctx.closePath();
   const dg=ctx.createLinearGradient(0,T[1],0,H);dg.addColorStop(0,sh('#b9773f'));dg.addColorStop(1,sh('#7d4620'));ctx.fillStyle=dg;ctx.fill();
   ctx.save();ctx.clip();ctx.strokeStyle='rgba(60,30,10,.45)';ctx.lineWidth=2;for(let i=-9;i<=9;i++){ctx.beginPath();ctx.moveTo(T[0],T[1]);ctx.lineTo(W/2+i*W*.11,H+5);ctx.stroke()}
-  ctx.strokeStyle='rgba(60,30,10,.25)';for(let j=1;j<5;j++){const y=T[1]+(H-T[1])*Math.pow(j/5,1.4);ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}ctx.restore();
+  ctx.strokeStyle='rgba(60,30,10,.25)';for(let j=1;j<5;j++){const y=T[1]+(H-T[1])*Math.pow(j/5,1.4);ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}if(snowDepth>.01){ctx.fillStyle='rgba(240,247,255,'+snowDepth*.7+')';ctx.fillRect(0,T[1]-5,W,H)}ctx.restore();
   // balusters under the rail
   ctx.strokeStyle=sh('#5a3216');ctx.lineWidth=Math.max(4,W*.008);
   for(const[P0,C]of[[L,cL],[Rt,cR]])for(let i=1;i<10;i++){const u=i/10,x=(1-u)*(1-u)*P0[0]+2*(1-u)*u*C[0]+u*u*T[0],y=(1-u)*(1-u)*P0[1]+2*(1-u)*u*C[1]+u*u*T[1];ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+(1-u)*H*.06+6);ctx.stroke()}
   // the rail itself
   for(const[w,c,dy]of[[Math.max(16,W*.03),'#3d1f08',0],[Math.max(10,W*.018),'#9b5a2a',0],[3,'#d59a5c',-Math.max(3,W*.005)]]){
     ctx.strokeStyle=sh(c);ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(L[0],L[1]+dy);ctx.quadraticCurveTo(cL[0],cL[1]+dy,T[0],T[1]+dy);ctx.quadraticCurveTo(cR[0],cR[1]+dy,Rt[0],Rt[1]+dy);ctx.stroke()}
+  drawRailSnow();drawDecor();
 }
 function drawWheel(){
   const g=wheelGeom(),r=g.r;
@@ -1005,6 +1212,8 @@ function update(dt){
     if(o.kind==='whale'){o.spout-=dt;if(o.spout<0&&o.px!=null&&proj(o)){o.spout=2.2;S.blow();const p=proj(o);for(let i=0;i<30;i++)parts.push({x:o.px+(o.vb<0?-1:1)*p.sz*.28,y:o.py-p.sz*.02,vx:R(-60,60),vy:R(-380,-200)*p.sz/120,g:500*p.sz/120,life:1.2,r:R(2,5),col:'#e6f6ff'})}}
     if(o.kind==='pirates'&&!o.sink){o.fire-=dt;if(o.fire<0&&o.d<70){o.fire=R(2,3.2);S.boom(.4);const b=heading+R(-.3,.3),d=R(10,25);setTimeout(()=>{const p=proj({b,d});if(p)burst(p.x,p.y,22);S.splash(.7)},700)}}
     if(o.onHit&&!o.hit&&!o.sink&&near(o,o.hitW||.2)){o.hit=1;o.onHit(o)}
+    if(o.kind==='present'&&o.z>0){o.z-=dt*.9;if(o.z<=0){o.z=0;const p=proj(o);if(p)burst(p.x,p.y,10);S.splash(.4)}}
+    if(o.kind==='tornado'&&!o.hit&&!o.said&&o.d<-2){o.said=1;addGold(3);hudCoins(6);say('Phew! You steered around the tornado! Good job, Captain!','🌪️ Phew! 🌪️')}
     if(o.d<-8||o.d>130)o.gone=1;
   }
   for(const b of balls){b.d+=60*dt;
@@ -1013,7 +1222,13 @@ function update(dt){
   balls=balls.filter(b=>!b.done);
   objs=objs.filter(o=>!o.gone);
   if(!objs.some(o=>o.danger))document.getElementById('fire').classList.remove('glow');
-  parrotFlap=Math.max(0,parrotFlap-dt);fireTick(dt);
+  parrotFlap=Math.max(0,parrotFlap-dt);parrotHop=Math.max(0,parrotHop-dt*2.5);
+  if(hurricane>0){hurricane-=dt;if(Math.random()<dt*3)parts.push({x:-40,y:hy()-R(-H*.1,H*.3),vx:R(500,800),vy:R(-60,60),g:30,life:2.5,e:pick(['🍃','🍂','🌿']),r:R(16,30)});
+    if(hurricane<=0){addGold(4);hudCoins(10);S.fanfare();say('We sailed through the hurricane! Hooray, Captain!','🌀 Safe! 🎉')}}
+  if(snow>0){snow-=dt;snowDepth=Math.min(1,snowDepth+dt/9);if(snow<=0)say('The blizzard is over! Look, snow on our ship!','⛄ Snowy ship! ⛄')}else snowDepth=Math.max(0,snowDepth-dt/40);
+  if(spin>0){spin-=dt;heading=wrap(heading+dt*5.5);shake=Math.max(shake,.25)}
+  if(sleigh&&t>sleigh.drop){const k=t-sleigh.t0,x=sleigh.dir>0?-W*.3+k*W*.15:W*1.3-k*W*.15;sleigh.drop=t+1.2;if(x>W*.05&&x<W*.95){objs.push(presentObj(heading+(x-W/2)/(W*.72),R(25,50),1));S.jingle()}}
+  for(const o of objs)if(o.hop>0)o.hop-=dt*2.2;fireTick(dt);
   for(const p of parts){p.vy+=p.g*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;if(p.gr)p.r+=p.gr*dt}
   parts=parts.filter(p=>p.life>0);
   if(parts.length>600)parts.splice(0,parts.length-600);
@@ -1023,9 +1238,9 @@ function render(){
   const sx=shake?R(-1,1)*shake*14:0,sy=shake?R(-1,1)*shake*14:0;
   ctx.save();ctx.translate(sx,sy);
   // the sea stays level with the real world while the iPad (the ship's wheel) turns
-  ctx.save();ctx.translate(W/2,H/2);ctx.rotate(-(tiltOn?tiltSm:0)+Math.sin(t*.8)*.02);ctx.translate(-W/2,-H/2+Math.sin(t*1.2)*6);
+  ctx.save();ctx.translate(W/2,H/2);wA=-(tiltOn?tiltSm:0)+Math.sin(t*.8)*(.02+roll*.9);wB=Math.sin(t*1.2)*(6+roll*200);ctx.rotate(wA);ctx.translate(-W/2,-H/2+wB);
   drawWorld();ctx.restore();
-  drawShip();drawLantern();drawParrot();drawWheel();drawFires();
+  drawShip();drawLantern();drawParrot();drawWheel();drawFires();drawSnow(1);drawBubble();
   for(const p of parts)if(p.hud)drawPart(p);
   drawCompass(tiltSm+drag);
   ctx.restore();
@@ -1033,7 +1248,7 @@ function render(){
   if(flash>0){ctx.fillStyle='rgba(255,255,240,'+(flash*.6)+')';ctx.fillRect(0,0,W,H)}
 }
 let parrotFlap=0,jellyAt=-9,shootS=null,fires=[],waterCD=0,fireNag=0;
-window.pirate={go:n=>EV[n](),clear:()=>{objs=[];parts=[]},hold:v=>{running=!v},add:o=>{o.b=heading+o.b;objs.push(o)},start,hear:w=>hearWords(w),skip:v=>{t+=v;nextEvent+=v}};requestAnimationFrame(step);
+window.pirate={go:n=>EV[n](),clear:()=>{objs=[];parts=[]},hold:v=>{running=!v},add:o=>{o.b=heading+o.b;objs.push(o)},peek:()=>objs.map(o=>[o.kind,o.px,o.py,o.psz]),start,hear:w=>hearWords(w),skip:v=>{t+=v;nextEvent+=v}};requestAnimationFrame(step);
 }
 </script>
 </body>
