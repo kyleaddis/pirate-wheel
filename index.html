@@ -177,9 +177,34 @@ if(SYN){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
 // the music drops down while someone is talking so the words are easy to hear
 function duck(on){if(musicG&&musicOn&&ac)musicG.gain.setTargetAtTime(on?.2:.55,ac.currentTime,.12)}
 // speak a line one sentence at a time: excited sentences a little faster and higher, the parrot high and squawky
+/* recorded voice clips (made by tools/make_voices.py); the device's own speech fills any gaps */
+let clips=null,clipBuf={},clipSrc=null,voiceG=null,voiceQ=Promise.resolve(),useClips=savedVoice===''||savedVoice==='recorded';
+fetch('voices/index.json').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.keys)clips=new Set(j.keys)}).catch(()=>{});
+function clipKey(parrot,b){let h=0x811c9dc5;for(const ch of (parrot?'p:':'c:')+b){h^=ch.codePointAt(0);h=Math.imul(h,0x01000193)>>>0}return h.toString(16).padStart(8,'0')}
+function getBuf(k){return clipBuf[k]||(clipBuf[k]=fetch('voices/'+k+'.m4a').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(a=>new Promise((res,rej)=>ac.decodeAudioData(a,res,rej))).catch(e=>{delete clipBuf[k];throw e}))}
+function preloadClips(){if(!clips||!ac)return;const ks=[...clips];let i=0;const nxt=()=>{if(i>=ks.length)return;getBuf(ks[i++]).catch(()=>{}).finally(()=>setTimeout(nxt,40))};nxt();nxt()}
+function hush(){gen++;pending=0;voiceQ=Promise.resolve();try{if(SYN)speechSynthesis.cancel()}catch(e){}try{clipSrc&&clipSrc.stop()}catch(e){}clipSrc=null}
+async function playClips(plan,g){
+  if(g!==gen)return;pending++;talking=true;duck(1);
+  try{for(const[k,rate]of plan){const buf=await getBuf(k);if(g!==gen)return;
+    await new Promise(res=>{const src=ac.createBufferSource();src.buffer=buf;src.playbackRate.value=rate;src.connect(voiceG);src.onended=res;clipSrc=src;src.start()});
+    if(g!==gen)return;await new Promise(z=>setTimeout(z,110))}}
+  catch(e){if(g===gen&&SYN)speakTTS(plan.map(x=>x[2]),plan[0]&&plan[0][1]>1)}
+  finally{if(g===gen&&--pending<=0){pending=0;talking=false;quietAt=performance.now();duck(0)}}
+}
+// speak a line one sentence at a time; the parrot uses its own clips, or the captain's played high and fast
 function speak(txt,parrot){
-  const g=gen,bits=txt.replace(/[^\p{L}\p{N}\s!?,.']/gu,'').match(/[^!?.]+[!?.]*/g)||[];
-  for(let b of bits){b=b.trim();if(!b)continue;const u=new SpeechSynthesisUtterance(b),ex=/!$/.test(b),q=/\?$/.test(b);
+  const bits=(txt.replace(/[^\p{L}\p{N}\s!?,.']/gu,'').match(/[^!?.]+[!?.]*/g)||[]).map(b=>b.trim()).filter(Boolean);
+  if(useClips&&clips&&ac){
+    if(!voiceG){voiceG=ac.createGain();voiceG.gain.value=1.15;voiceG.connect(ac.destination)}
+    const plan=bits.map(b=>{const kp=clipKey(1,b),kc=clipKey(0,b);if(parrot&&clips.has(kp))return[kp,1,b];if(clips.has(kc))return[kc,parrot?1.4:1,b];return null});
+    if(plan.length&&plan.every(Boolean)){const g=gen;voiceQ=voiceQ.then(()=>playClips(plan,g));return}
+  }
+  if(SYN)speakTTS(bits,parrot);
+}
+function speakTTS(bits,parrot){
+  const g=gen;
+  for(const b of bits){const u=new SpeechSynthesisUtterance(b),ex=/!$/.test(b),q=/\?$/.test(b);
     if(parrot){u.voice=parrotVoice;u.pitch=1.9;u.rate=1.12}
     else{u.voice=voice;u.pitch=basePitch+(ex?.08:q?.12:0);u.rate=ex?1:.92}
     u.volume=1;pending++;talking=true;
@@ -189,9 +214,9 @@ function speak(txt,parrot){
 }
 function say(txt,show){
   banner.textContent=show||txt;banner.classList.add('show');clearTimeout(bannerT);bannerT=setTimeout(()=>banner.classList.remove('show'),3800);
-  if(!SYN)return;
+  if(!SYN&&!clips)return;
   if(!/^\s*squawk/i.test(txt))lastLine=(txt.match(/[^!?.]+[!?.]?/)||[''])[0].trim();
-  try{speechSynthesis.cancel();gen++;pending=0;speak(txt,/^\s*squawk/i.test(txt))}catch(e){}
+  try{hush();speak(txt,/^\s*squawk/i.test(txt))}catch(e){}
 }
 // the parrot chimes in after the captain
 const ECHO={dolphins:'Squawk! Dolphins!',shark:'Shark! Shark! Squawk!',volcano:'Hot hot hot! Squawk!',treasure:'Pieces of eight!',storm:'Batten down the hatches!',
@@ -512,10 +537,13 @@ function toggleMic(){
 function sayMic(){say('I am listening, Captain! Shout fire!','🎤 Shout “FIRE!”')}
 btnFx(micBtn,toggleMic);
 btnFx(document.getElementById('vox'),()=>{
-  if(!SYN||!ranked.length){say('This device has no voices to choose from.');return}
-  const top=ranked.slice(0,8),i=(top.indexOf(voice)+1)%top.length;voice=top[i];basePitch=voiceScore(voice)>=30?.92:.8;
-  try{localStorage.setItem('pw-voice',voice.name)}catch(e){}
-  heard.textContent='🗣️ '+voice.name.replace(/\s*\(.*\)/,'');heard.classList.add('show');clearTimeout(heardT);heardT=setTimeout(()=>heard.classList.remove('show'),2500);
+  const top=SYN?ranked.slice(0,8):[];
+  if(!clips&&!top.length){say('This device has no voices to choose from.');return}
+  if(clips&&useClips&&top.length){useClips=false;voice=top[0]}
+  else if(!useClips){const i=top.indexOf(voice)+1;if(clips&&i>=top.length)useClips=true;else voice=top[i%top.length]}
+  if(voice)basePitch=voiceScore(voice)>=30?.92:.8;
+  try{localStorage.setItem('pw-voice',useClips?'recorded':voice.name)}catch(e){}
+  heard.textContent='🗣️ '+(useClips?'Pirate voice':voice.name.replace(/\s*\(.*\)/,''));heard.classList.add('show');clearTimeout(heardT);heardT=setTimeout(()=>heard.classList.remove('show'),2500);
   say('Ahoy! This be my pirate voice, Captain!');
 });
 
@@ -539,7 +567,7 @@ function onMotion(e){
 addEventListener('orientationchange',()=>{base=null});
 
 async function start(){
-  initAudio();if(ac&&ac.state==='suspended')ac.resume();
+  initAudio();setTimeout(preloadClips,1500);if(ac&&ac.state==='suspended')ac.resume();
   try{
     if(window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function'){
       const r=await DeviceMotionEvent.requestPermission();if(r==='granted')addEventListener('devicemotion',onMotion);
@@ -949,14 +977,14 @@ const POLLY=['Squawk! Hello, Captain!','Polly wants a cracker!','Pieces of eight
   'Land ho! Just kidding! Squawk!','Yo ho ho!','I love you, Captain! Squawk!','Shiver me feathers!','Steer the ship, Captain!','Boom boom! Fire the cannon!','Look at the waves! Wheee!'];
 const POLLY_HOLI={christmas:['Ho ho ho! Squawk!','Jingle bells! Jingle bells!','Santa is coming! Squawk!'],halloween:['Boo! Did I scare you? Squawk!','Trick or treat! Squawk!','Spooky spooky!'],
   easter:['Hop hop hop! Squawk!','I love Easter eggs!','Where is the bunny?'],newyear:['Happy New Year! Squawk!','Boom! Fireworks!'],july4:['Fireworks! Boom boom!','Happy Fourth of July!']};
-function parrotSay(txt){bubble={txt:txt.replace(/^Squawk! /,'').replace(/ Squawk!$/,''),until:performance.now()+2800};if(!SYN)return;try{speak(txt,true)}catch(e){}}
+function parrotSay(txt){bubble={txt:txt.replace(/^Squawk! /,'').replace(/ Squawk!$/,''),until:performance.now()+2800};if(!SYN&&!clips)return;try{speak(txt,true)}catch(e){}}
 function parrotTalk(){
   if(performance.now()-parrotAt<700)return;parrotAt=performance.now();parrotFlap=1.6;parrotHop=1;S.squawk();
   const h=Math.min(W,H)*.13;for(let i=0;i<8;i++)parts.push({hud:1,x:W*.9+R(-h*.2,h*.2),y:H*.5-h*.3,vx:R(-120,120),vy:R(-220,-60),g:350,life:R(.7,1.1),r:R(3,6),col:pick(['#ff5a3c','#2a9d4a','#1e6fd9','#f2c12e'])});
   let pool=POLLY.slice();if(HOLI&&POLLY_HOLI[HOLI])pool=pool.concat(POLLY_HOLI[HOLI],POLLY_HOLI[HOLI]);
   if(snow>0)pool.push('Brrr! My feathers are cold!','Snow! Snow! Squawk!');if(hurricane>0)pool.push('Hold on to your hat! Squawk!');if(fires.length)pool.push('Fire! Splash it! Squawk!');
   let line=pick(pool);if(lastLine&&Math.random()<.25)line='Squawk! '+lastLine;
-  if(SYN)speechSynthesis.cancel();gen++;pending=0;parrotSay(line);
+  hush();parrotSay(line);
 }
 function drawBubble(){
   if(!bubble||performance.now()>bubble.until){bubble=null;return}

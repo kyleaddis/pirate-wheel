@@ -11,7 +11,7 @@ A pretend pirate ship for toddlers. Hold the iPad like a ship's wheel and turn i
 - **BOOM!** fires the cannon and **ARRR!** blows the horn. Nobody ever loses.
 - **Voice orders:** tap 🎤 and shout "fire", "left", "right", "straight" or "arr", or call up a "shark", "squid", "turtles", "jellyfish", "iceberg" and the rest.
 - **A parrot in a pirate hat** sits on the rigging and squawks along, and a ship's lantern swings as the iPad turns.
-- **Pirate voices:** the captain picks the best English voice the iPad has, speaks one sentence at a time, and the music dips while he talks. The parrot chimes in with its own squawky voice. 🗣️ tries a different voice; for the nicest one, download an "Enhanced" English voice under Settings → Accessibility → Spoken Content → Voices.
+- **Pirate voices:** every line is pre-recorded (the captain is Apple's Jamie voice, a little deeper; the parrot is Zoe, pitched up), so it sounds the same on every iPad. The music dips while they talk. 🗣️ switches to the iPad's own voices instead. Anything without a recording falls back to the iPad's speech.
 - **A day at sea** lasts five minutes, from blue sky through sunset to a starry night and back.
 - A sea shanty and ocean waves play throughout. 🎵 turns the music off.
 
@@ -22,3 +22,7 @@ A pretend pirate ship for toddlers. Hold the iPad like a ship's wheel and turn i
 3. Hold the iPad upright, tap **Set sail**, and allow motion (and microphone, for voice orders) when Safari asks.
 
 Turning the iPad and voice orders need the page served over https. If steering feels backwards, tap ⇄. ⚓ straightens the wheel.
+
+## Re-recording the voices
+
+After adding or changing a spoken line, run `python3 tools/make_voices.py` on a Mac with the Jamie (Premium) and Zoe (Premium) voices installed (System Settings → Accessibility → Spoken Content → System voice → Manage Voices). It records only new lines into `voices/` and needs `ffmpeg`. The voices are Apple's, so keep this for personal, non-commercial use.
