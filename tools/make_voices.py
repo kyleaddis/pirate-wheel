@@ -5,7 +5,7 @@
     python3 tools/make_voices.py --captain "Jamie (Premium)" --parrot "Zoe (Premium)"
     python3 tools/make_voices.py --force    # re-record everything
 
-Each sentence is recorded once per speaker and saved as voices/<key>.m4a, where key is a
+Each sentence is recorded once per speaker and saved as voices/<key>.mp3, where key is a
 32-bit FNV-1a hash of "c:" (captain) or "p:" (parrot) plus the sentence, exactly as the game
 computes it. voices/index.json lists the clips; the game falls back to the device's own
 speech for any line without a clip.
@@ -86,7 +86,7 @@ def record(job):
         d = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', wav],
                                  capture_output=True, text=True).stdout)
         stretch = f'atempo={max(0.5, d / 0.4):.3f}' if d < 0.4 else 'anull'  # draw out tiny shouts like "Aah!"
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', wav, '-af', stretch, '-c:a', 'aac', '-b:a', '48k', path], check=True)
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', wav, '-af', stretch, '-c:a', 'libmp3lame', '-b:a', '48k', path], check=True)
     return path
 
 
@@ -113,7 +113,7 @@ def main():
     for who, text in items:
         k = fnv(who + ':' + text)
         keys.append(k)
-        path = os.path.join(OUT, k + '.m4a')
+        path = os.path.join(OUT, k + '.mp3')
         if same and os.path.exists(path):
             continue
         jobs.append((who, text, cap if who == 'c' else par, path))
@@ -123,7 +123,7 @@ def main():
             if i % 25 == 0 or i == len(jobs):
                 print(f'  {i}/{len(jobs)}')
     for f in os.listdir(OUT):  # drop clips for lines the game no longer says
-        if f.endswith('.m4a') and f[:-4] not in keys:
+        if f.endswith(('.m4a', '.mp3')) and f[:-4] not in keys:
             os.remove(os.path.join(OUT, f))
     json.dump({'voices': {'c': cap, 'p': par}, 'keys': sorted(keys)}, open(idx_path, 'w'), indent=0)
     print('done:', len(keys), 'clips in voices/')

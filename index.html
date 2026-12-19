@@ -181,7 +181,7 @@ function duck(on){if(musicG&&musicOn&&ac)musicG.gain.setTargetAtTime(on?.2:.55,a
 let clips=null,clipBuf={},clipSrc=null,voiceG=null,voiceQ=Promise.resolve(),useClips=savedVoice===''||savedVoice==='recorded';
 fetch('voices/index.json').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.keys)clips=new Set(j.keys)}).catch(()=>{});
 function clipKey(parrot,b){let h=0x811c9dc5;for(const ch of (parrot?'p:':'c:')+b){h^=ch.codePointAt(0);h=Math.imul(h,0x01000193)>>>0}return h.toString(16).padStart(8,'0')}
-function getBuf(k){return clipBuf[k]||(clipBuf[k]=fetch('voices/'+k+'.m4a').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(a=>new Promise((res,rej)=>ac.decodeAudioData(a,res,rej))).catch(e=>{delete clipBuf[k];throw e}))}
+function getBuf(k){return clipBuf[k]||(clipBuf[k]=fetch('voices/'+k+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(a=>new Promise((res,rej)=>ac.decodeAudioData(a,res,rej))).catch(e=>{delete clipBuf[k];throw e}))}
 function preloadClips(){if(!clips||!ac)return;const ks=[...clips];let i=0;const nxt=()=>{if(i>=ks.length)return;getBuf(ks[i++]).catch(()=>{}).finally(()=>setTimeout(nxt,40))};nxt();nxt()}
 function hush(){gen++;pending=0;voiceQ=Promise.resolve();try{if(SYN)speechSynthesis.cancel()}catch(e){}try{clipSrc&&clipSrc.stop()}catch(e){}clipSrc=null}
 async function playClips(plan,g){
