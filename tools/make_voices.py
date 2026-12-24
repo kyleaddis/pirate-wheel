@@ -38,7 +38,7 @@ def sentences(s):
 
 
 def lines(html):
-    js = html[html.index('<script>'):]
+    js = html[max(0, html.find('<script>')):]
     spans = []
     for start, end in [('const ECHO={', '};'), ('const POLLY=[', '];'), ('const POLLY_HOLI={', '};'), ('function parrotTalk(){', '\n}')]:
         i = js.find(start)
@@ -108,7 +108,7 @@ def main():
     idx_path = os.path.join(OUT, 'index.json')
     old = json.load(open(idx_path)) if os.path.exists(idx_path) else {}
     same = old.get('voices') == {'c': cap, 'p': par} and not a.force
-    items = lines(open(os.path.join(ROOT, 'index.html')).read())
+    items = sorted({l for f in ('3d/game.js', '2d/index.html') for l in lines(open(os.path.join(ROOT, f)).read())})
     jobs, keys = [], []
     for who, text in items:
         k = fnv(who + ':' + text)
