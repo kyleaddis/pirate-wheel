@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Captain's Wheel 3D</title>
+<meta name="claude:search" content="A pretend pirate ship game for young children. Hold the tablet like a ship's wheel and turn it to steer across the ocean, or spin the wooden wheel with a finger. A sea shanty plays while dolphins, sharks, a volcano, storms, a kraken, a giant squid, sea turtles, jellyfish, icebergs with penguins, whales and treasure islands appear, with spoken announcements and a cannon button.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pirata+One&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#0a3d66;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font-family:'Pirata One',Georgia,serif;color:#fff8e1}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+#banner{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top));transform:translate(-50%,-160%);transition:transform .35s cubic-bezier(.3,1.6,.5,1);background:#f4e2b8;color:#4a2508;border:5px solid #7a4115;border-radius:18px;padding:10px 26px;font-size:clamp(26px,5vw,48px);line-height:1.1;text-align:center;max-width:92vw;box-shadow:0 8px 0 #3d1f08;pointer-events:none}
+#banner.show{transform:translate(-50%,0)}
+.btn{position:fixed;width:clamp(96px,14vmin,140px);height:clamp(96px,14vmin,140px);border-radius:50%;border:6px solid #3d1f08;font:inherit;font-size:clamp(22px,3.4vmin,30px);color:#fff8e1;box-shadow:0 7px 0 #3d1f08;display:grid;place-items:center;line-height:1;bottom:calc(22px + env(safe-area-inset-bottom));cursor:pointer;-webkit-tap-highlight-color:transparent}
+.btn:active,.btn.hit{transform:translateY(5px);box-shadow:0 2px 0 #3d1f08}
+#fire{right:calc(22px + env(safe-area-inset-right));background:radial-gradient(circle at 40% 35%,#e5523b,#9c1d12)}
+#horn{left:calc(22px + env(safe-area-inset-left));background:radial-gradient(circle at 40% 35%,#e8b33a,#a8670f)}
+#fire.water{background:radial-gradient(circle at 40% 35%,#6cc8ff,#1565c0);font-size:clamp(18px,2.7vmin,24px)}
+#fire.glow{animation:glow .6s infinite alternate}
+@keyframes glow{to{box-shadow:0 7px 0 #3d1f08,0 0 0 14px #ffd54a99}}
+#gold{position:fixed;left:calc(18px + env(safe-area-inset-left));top:calc(16px + env(safe-area-inset-top));font-size:clamp(26px,4vmin,40px);background:#3d1f08cc;border-radius:40px;padding:6px 18px;pointer-events:none}
+#tools{position:fixed;right:calc(14px + env(safe-area-inset-right));top:calc(14px + env(safe-area-inset-top));display:flex;gap:10px}
+#tools button{width:54px;height:54px;border-radius:14px;border:3px solid #3d1f08;background:#f4e2b8;color:#4a2508;font:inherit;font-size:24px;box-shadow:0 4px 0 #3d1f08}
+#start{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,rgba(6,42,71,.25),rgba(4,24,42,.8));text-align:center;padding:24px;z-index:5}
+#start h1{font-weight:400;font-size:clamp(48px,10vw,110px);line-height:1.05;margin:0 0 6px;color:#ffd54a;text-shadow:0 6px 0 #3d1f08}
+#start p{font-size:clamp(20px,3vw,30px);margin:0 auto 28px;max-width:30ch;font-family:Georgia,serif}
+#go{font:inherit;font-size:clamp(34px,6vw,60px);padding:18px 54px;border-radius:999px;border:6px solid #3d1f08;background:#e5523b;color:#fff8e1;box-shadow:0 9px 0 #3d1f08;cursor:pointer}
+#go:active{transform:translateY(6px);box-shadow:0 3px 0 #3d1f08}
+#start small{display:block;margin-top:26px;font:15px/1.5 Georgia,serif;opacity:.8;max-width:46ch;margin-inline:auto}
+#mic.on{background:#e5523b;color:#fff;animation:glow .8s infinite alternate}
+#heard{position:fixed;right:calc(14px + env(safe-area-inset-right));top:calc(80px + env(safe-area-inset-top));font-size:clamp(22px,3.4vmin,32px);background:#3d1f08dd;padding:6px 16px;border-radius:30px;pointer-events:none;opacity:0;transition:opacity .3s}
+#heard.show{opacity:1}
+#hint{position:fixed;left:50%;bottom:calc(30px + env(safe-area-inset-bottom));transform:translateX(-50%);font:18px Georgia,serif;background:#000a;padding:8px 16px;border-radius:12px;pointer-events:none;opacity:0;transition:opacity .5s;white-space:nowrap}
+#hint.show{opacity:1}
+@media (orientation:portrait){#banner{margin-top:92px}#banner:not(.show){transform:translate(-50%,-400%)}}
+#banner:empty{visibility:hidden}
+#shade{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(0,0,0,.3))}
+#compass{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));margin-left:-28px;width:56px;height:56px;border-radius:50%;background:#3d1f08aa;pointer-events:none}
+#compass path{fill:#ffd54a}
+#ink{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.splat{position:absolute;animation:ink 4.2s forwards}.splat svg{width:100%;height:100%;fill:#26123a;overflow:visible}
+@keyframes ink{0%{opacity:0;scale:.2}5%{opacity:.94;scale:1.1}10%{scale:1}65%{opacity:.94;translate:0 3vh}100%{opacity:0;translate:0 9vh}}
+#bubble{position:fixed;max-width:min(300px,46vw);background:#fffaeb;color:#4a2508;border:3px solid #3d1f08;border-radius:18px;padding:8px 16px;font-size:clamp(20px,3.2vmin,32px);line-height:1.1;text-align:center;pointer-events:none;opacity:0;scale:.6;transform-origin:100% 100%;transition:.18s}
+#bubble.show{opacity:1;scale:1}
+#go:disabled{background:#8a6a52}
+body:not(.sailing) .btn,body:not(.sailing) #tools,body:not(.sailing) #gold,body:not(.sailing) #compass{visibility:hidden}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="shade"></div>
+<div id="compass"><svg id="arrow" viewBox="-28 -28 56 56"><path d="M0-19 10 9 0 4-10 9Z"/></svg></div>
+<div id="ink"></div>
+<div id="bubble"></div>
+<div id="gold">🪙 0</div>
+<div id="tools"><button id="mic" aria-label="Voice commands on or off">🎤</button><button id="vox" aria-label="Change the pirate voice">🗣️</button><button id="mus" aria-label="Music on or off">🎵</button><button id="ctr" aria-label="Straighten the wheel">⚓</button><button id="flip" aria-label="Swap steering direction">⇄</button></div>
+<button class="btn" id="horn" aria-label="Pirate horn">ARRR!</button>
+<button class="btn" id="fire" aria-label="Fire the cannon">BOOM!</button>
+<div id="banner"></div>
+<div id="heard"></div>
+<div id="hint">Spin the wheel with your finger!</div>
+<div id="start"><div>
+<h1>Captain's Wheel</h1>
+<p>Hold the iPad like a ship's wheel and turn it to steer!</p>
+<button id="go" disabled>Loading…</button>
+<small>Grown-ups: lock screen rotation in Control Center first, then hold the iPad upright facing you and tap Set sail. No tilting? Spin the wheel with a finger. Tap the parrot and the sea creatures to say hello. Tap 🎤 to give orders by voice, like “fire”, “left”, “dolphins” or “volcano”.</small>
+</div></div>
+<script type="module" src="game.js"></script>
+</body>
+</html>

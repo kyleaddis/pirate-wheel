@@ -1,0 +1,1 @@
+{"name":"pirate-wheel-tools","private":true,"type":"module","description":"Only needed to rebuild the models or the bundled engine, never to play.","dependencies":{"@gltf-transform/core":"*","@gltf-transform/extensions":"*","@gltf-transform/functions":"*","meshoptimizer":"*","three":"0.188.0","esbuild":"*"}}
